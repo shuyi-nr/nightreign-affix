@@ -8,7 +8,7 @@ import { VisitCounter } from './components/VisitCounter';
 import { Feedback } from './components/Feedback';
 import { HeroesPage } from './pages/HeroesPage';
 import { BossesPage } from './pages/BossesPage';
-import { NightlordPage } from './pages/NightlordPage';
+import { NightlordPage, type NightlordSelection } from './pages/NightlordPage';
 import { WorldPage } from './pages/WorldPage';
 import { HollowPage } from './pages/HollowPage';
 import type { Page } from './lib/url';
@@ -46,6 +46,7 @@ const NAV_GROUPS: Array<{ label: string; items: Array<{ page: Page; label: strin
 
 export default function App() {
   const [page, setPage] = useState<Page>(() => parseHash(window.location.hash).page);
+  const [nightlordSelection, setNightlordSelection] = useState<NightlordSelection>({ first: '', second: '', earth: '', scope: 'all' });
   const activeGroup = NAV_GROUPS.find((group) => group.items.some((item) => item.page === page))!;
   const version = page === 'world' || page === 'hollow'
     ? '探索资料 · 2026.11.02'
@@ -117,7 +118,7 @@ export default function App() {
       {page === 'rules' && <RulesPage />}
       {page === 'heroes' && <HeroesPage />}
       {page === 'bosses' && <BossesPage />}
-      {page === 'nightlord' && <NightlordPage />}
+      {page === 'nightlord' && <NightlordPage selection={nightlordSelection} onChange={setNightlordSelection}/>}
       {page === 'world' && <WorldPage />}
       {page === 'hollow' && <HollowPage />}
 

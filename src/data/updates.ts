@@ -9,6 +9,13 @@ export interface UpdateEntry {
 // 后续更新在此添加记录，按日期从新到旧排列，共用同一个更新入口。
 export const updates: readonly UpdateEntry[] = [
   {
+    date: '2026-11-26',
+    title: '夜王推算直达首领抗性',
+    status: 'published',
+    items: ['夜王推算页已选的第一、第二夜首领和推算出的夜王候选增加抗性跳转按钮，直接定位对应首领及战斗变体。', '组合首领可分别查看已收录成员；夜王普通、永夜等形态分开跳转。返回推算页保留原来的筛选选择，抗性链接刷新后仍能定位对应条目。'],
+    notes: ['跳转使用现有抗性数据，不新增或推测抗性数值。'],
+  },
+  {
     date: '2026-11-20',
     title: '角色技能详解、资源点抗性与中文整理',
     status: 'published',

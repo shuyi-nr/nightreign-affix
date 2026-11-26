@@ -682,6 +682,11 @@ mark.hl { background: rgba(201, 162, 92, 0.35); color: var(--gold-hi); border-ra
 .prediction-card h3 { margin: 8px 0; font-size: 21px; }
 .prediction-card p { font-size: 13px; color: var(--text-dim); }
 .prediction-card summary { cursor: pointer; color: var(--gold-hi); font-size: 12px; }
+.night-boss-field { min-width: 0; }
+.resistance-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.resistance-links a { text-decoration: none; white-space: normal; min-height: 38px; display: inline-flex; align-items: center; }
+.resistance-links a:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+@media (max-width: 640px) { .resistance-links a { min-height: 44px; } }
 .pattern-evidence { max-height: 230px; overflow: auto; font-size: 12px; color: var(--text-dim); }
 .pattern-evidence > div { margin-top: 12px; line-height: 1.7; border-top: 1px solid var(--border); padding-top: 8px; }
 .compendium-page .warning { margin-top: 18px; }
