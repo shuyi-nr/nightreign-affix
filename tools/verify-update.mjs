@@ -12,7 +12,7 @@ const server = live ? null : createServer((req, res) => {
   try {
     const path = new URL(req.url, origin).pathname;
     const file = join(process.cwd(), 'dist', path === '/' ? 'index.html' : path);
-    const type = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.png') ? 'image/png' : file.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/html';
+    const type = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.png') ? 'image/png' : file.endsWith('.jpg') ? 'image/jpeg' : file.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/html';
     res.writeHead(200, { 'Content-Type': type }); res.end(readFileSync(file));
   } catch { res.writeHead(404); res.end(); }
 });
@@ -83,9 +83,9 @@ try {
     assert(await evaluate('document.querySelector(".visit-counter strong").textContent'), 'live counter has a real numeric value');
     assert(await evaluate('!!document.querySelector(".feedback-panel")'), 'live feedback entry');
     console.log('PUBLIC COUNT', await evaluate('document.querySelector(".visit-counter").innerText'));
-    await evaluate('document.querySelectorAll(".site-page-nav button")[1].click()');
+    await evaluate('document.querySelector(".feature-nav button[data-page=catalog]").click()');
     await pause(200);
-    await evaluate('document.querySelectorAll(".site-page-nav button")[0].click()');
+    await evaluate('document.querySelector(".feature-nav button[data-page=check]").click()');
     await pause(200);
     assert(statisticRequests === 1, 'navigation and StrictMode count only once');
     await send('Network.setBypassServiceWorker', { bypass: true });
@@ -117,9 +117,9 @@ try {
     await send('Page.reload');
     await waitFor('document.querySelector(".verdict-status")?.textContent === "合法"', 'refresh restores pair');
     assert(true, 'refresh reproduces legal result');
-    await evaluate('document.querySelectorAll(".site-page-nav button")[1].click()');
+    await evaluate('document.querySelector(".feature-nav button[data-page=catalog]").click()');
     await pause(200);
-    await evaluate('document.querySelectorAll(".site-page-nav button")[0].click()');
+    await evaluate('document.querySelector(".feature-nav button[data-page=check]").click()');
     await waitFor('document.querySelector(".verdict-status")?.textContent === "合法"', 'navigation preserves pair');
     assert(true, 'tab switching preserves deep state');
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
@@ -169,10 +169,18 @@ try {
     // Verify the app still loads from the service-worker cache offline.
     await evaluate('navigator.serviceWorker.ready.then(()=>true)');
     await pause(700);
+    const cachedBanners = await evaluate(`(async () => {
+      const keys = (await Promise.all((await caches.keys()).map(async name => (await caches.open(name)).keys()))).flat();
+      return new Set(keys.map(key => key.url).filter(url => new URL(url).pathname.includes('/art/'))).size;
+    })()`);
+    assert(cachedBanners === 8, 'all eight header illustrations are precached');
     await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await send('Page.reload');
     await waitFor('document.querySelector(".verdict-status")?.textContent === "合法"', 'offline paired check');
+    await waitFor('document.querySelector(".nightfall-art")?.naturalWidth > 0', 'header art also loads offline');
     assert(true, 'offline reload preserves working validation');
+    await evaluate('document.querySelector(".feature-nav button[data-page=hollow]").click()');
+    await waitFor('document.querySelector(".nightfall-art")?.currentSrc.endsWith("/art/crystal-hollow.jpg") && document.querySelector(".nightfall-art").naturalWidth > 0', 'another feature banner loads offline on first visit');
     await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   }
   assert(errors.length === 0, 'no JavaScript runtime exceptions');

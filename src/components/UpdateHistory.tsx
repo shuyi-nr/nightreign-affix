@@ -5,8 +5,8 @@ import './UpdateHistory.css';
 export function UpdateHistory() {
   const dateId = useId();
   const titleId = useId();
-  const [selectedDate, setSelectedDate] = useState(updates[0]?.date);
-  const selected = updates.find((update) => update.date === selectedDate) ?? updates[0];
+  const [selectedId, setSelectedId] = useState(updates[0]?.id ?? updates[0]?.date);
+  const selected = updates.find((update) => (update.id ?? update.date) === selectedId) ?? updates[0];
 
   if (!selected) return null;
 
@@ -19,12 +19,13 @@ export function UpdateHistory() {
           <select
             id={dateId}
             className="update-history__date"
-            value={selected.date}
-            onChange={(event) => setSelectedDate(event.target.value)}
+            value={selected.id ?? selected.date}
+            onChange={(event) => setSelectedId(event.target.value)}
           >
             {updates.map((update) => (
-              <option key={update.date} value={update.date}>
+              <option key={update.id ?? update.date} value={update.id ?? update.date}>
                 {update.date.replaceAll('-', '.')}
+                {updates.filter(entry => entry.date === update.date).length > 1 ? ` · ${update.title}` : ''}
                 {update.status === 'local-preview' ? ' · 本地预览未发布' : ''}
               </option>
             ))}

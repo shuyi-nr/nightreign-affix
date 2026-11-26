@@ -3,7 +3,7 @@
 //   asset referenced by the built index.html (so the site works fully offline).
 // - fetch:   navigations are network-first with a cached-shell fallback;
 //            same-origin assets are cache-first.
-const VERSION = 'v15-20261126-resistance-links';
+const VERSION = 'v16-20261126-dark-gold-weather';
 const CACHE = `nightreign-affix-${VERSION}`;
 
 // Files with names known at build time (copied verbatim from public/).
@@ -15,6 +15,14 @@ const STATIC = [
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
   './og-image.png',
+  './art/ruined-gate.jpg',
+  './art/relic-archive.jpg',
+  './art/warrior-vigil.jpg',
+  './art/iron-arena.jpg',
+  './art/eclipse.jpg',
+  './art/lost-survey.jpg',
+  './art/crystal-hollow.jpg',
+  './art/sealed-ledger.jpg',
   './maps/crater-surface.jpg',
   './maps/crater-underground.jpg',
   './maps/mountaintop-surface.jpg',

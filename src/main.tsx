@@ -2,6 +2,7 @@ import { StrictMode, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
+import './workspace.css';
 import { prepareIntro } from './lib/intro';
 
 const appReady = prepareIntro();

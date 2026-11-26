@@ -1,4 +1,5 @@
 export interface UpdateEntry {
+  id?: string;
   date: string;
   title: string;
   status: 'published' | 'local-preview';
@@ -8,6 +9,20 @@ export interface UpdateEntry {
 
 // 后续更新在此添加记录，按日期从新到旧排列，共用同一个更新入口。
 export const updates: readonly UpdateEntry[] = [
+  {
+    id: '2026-11-26-dark-gold-ui',
+    date: '2026-11-26',
+    title: '暗金界面、功能导航与全页动效',
+    status: 'published',
+    items: [
+      '八项功能统一放在页首。桌面单排附用途提示，手机两排直接点选，滚动时可随时切换。',
+      '八个功能页使用不同的原创横幅，从雨夜遗迹、旧铁斗场到地底晶洞。',
+      '八个功能的横幅与整屏背景采用同一套场景动效。雨丝、余烬、星点和晶雾从卡片底色中透出，右上角可统一关闭。',
+      '沿用暗金边框，为检测、图鉴、角色、抗性、推算与地图等功能设计各自的卡片底色和纹理。',
+      '缩短首页首屏，手机压缩检测口径选择区。桌面搭配区与判定结果并排显示。',
+    ],
+    notes: ['本次只调整界面与导航，游戏数据和检测规则不变。'],
+  },
   {
     date: '2026-11-26',
     title: '夜王推算直达首领抗性',

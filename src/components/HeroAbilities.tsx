@@ -50,12 +50,12 @@ export function HeroAbilities({ heroKey, level }: { heroKey: string; level: numb
         <RelatedRelics ids={ability.effectIds}/>
       </details>}
     </article>)}</div>
-    {details.abilities.some(a => a.hits.length > 0) && <details className="ability-extra" open>
+    {details.abilities.some(a => a.hits.length > 0) && <details className="ability-extra">
       <summary>伤害分段、削韧与冲击等级 · {level} 级</summary>
       <p className="hint">“基础攻击分量”含技能武器的等级成长，但未计属性补正、增益、敌人防御及减伤，不能当作最终扣血。削韧用于消耗架势，冲击等级用于命中反应，两者不是同一数值。分段与变体不保证同时命中。</p>
       {details.abilities.filter(a => a.hits.length > 0).map(a => <div className="ability-hit-group" key={a.kind}><h3>{hero.abilities.find(b => b.kind === a.kind)!.name}</h3><HitTable hits={a.hits as SkillHit[]} level={level}/></div>)}
     </details>}
-    {heroKey === 'recluse' && <details className="ability-extra" open><summary>全部 14 类混合魔法</summary><p className="hint">组合效果名称为本站中文描述名。攻击行原始分量尚未计入施法修正、增益和敌方防御；持续段按实际命中次数结算。</p><div className="mixture-grid">{mechanics.mixes.map(mix => <article className="mixture-card" key={mix.elements}><span className="ability-kind">{mix.elements}</span><h3>{mix.name}</h3><p className="mixture-recipe">{mix.recipe}</p><p>{mix.description}</p>{mix.hits.length > 0 && <details><summary>伤害分段与控制参数</summary><HitTable hits={mix.hits as SkillHit[]} level={level}/></details>}</article>)}</div></details>}
+    {heroKey === 'recluse' && <details className="ability-extra"><summary>全部 14 类混合魔法</summary><p className="hint">组合效果名称为本站中文描述名。攻击行原始分量尚未计入施法修正、增益和敌方防御；持续段按实际命中次数结算。</p><div className="mixture-grid">{mechanics.mixes.map(mix => <article className="mixture-card" key={mix.elements}><span className="ability-kind">{mix.elements}</span><h3>{mix.name}</h3><p className="mixture-recipe">{mix.recipe}</p><p>{mix.description}</p>{mix.hits.length > 0 && <details><summary>伤害分段与控制参数</summary><HitTable hits={mix.hits as SkillHit[]} level={level}/></details>}</article>)}</div></details>}
     {heroKey === 'scholar' && <details className="ability-extra"><summary>道具熟练度 · 九类经验阈值</summary><p className="hint">二、三级是各类别的累计经验阈值，不是使用次数。</p><table className="field-table"><thead><tr><th>类别</th><th>二级</th><th>三级</th></tr></thead><tbody>{mechanics.scholarItems.map(item => <tr key={item.name}><td>{item.name}</td><td>{item.level2}</td><td>{item.level3}</td></tr>)}</tbody></table></details>}
     <details className="ability-extra">
       <summary>其他专属词条与属性变化 <span>{hero.otherEffectIds.length}</span></summary>

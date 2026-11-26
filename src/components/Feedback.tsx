@@ -15,7 +15,7 @@ export function Feedback() {
   };
   return (
     <details className="card feedback-panel">
-      <summary>发现数据或检测问题？点这里反馈</summary>
+      <summary>反馈与建议</summary>
       <p className="hint">自动附带当前组合、口径与数据版本。提交到 GitHub 需要登录且反馈公开；也可以复制反馈内容，发给站长。</p>
       <div className="actions">
         <button className="btn" onClick={() => {

@@ -229,24 +229,25 @@ export function CheckerPage() {
   const orderedEntries = result.orderedAffixes.map((a) => getAffix(a.effectId)).filter(Boolean) as CatalogEntry[];
 
   return (
-    <div>
-      <div className="card">
+    <div className="checker-page">
+      <div className="card checker-modes">
         <h2>
           <span className="idx-badge">1</span>检测口径
         </h2>
         <p className="hint">选择遗物类型与版本，然后填入三个词条。</p>
         <div className="mode-grid">
           {MODE_ORDER.map((key) => (
-            <button key={key} className={`mode-card${mode === key ? ' active' : ''}`} onClick={() => setMode(key)}>
+            <button key={key} className={`mode-card${mode === key ? ' active' : ''}`} aria-pressed={mode === key} title={MODE_DESC[key]} onClick={() => setMode(key)}>
               <div className="mode-title">
                 {CHECK_MODES[key].title}
               </div>
               <div className="mode-detail">{MODE_DESC[key]}</div>
               <span className="mode-count">{candidatesFor(key).length} 条候选</span>
-              <span className="check">✓</span>
+              <span className="check" aria-hidden="true">✓</span>
             </button>
           ))}
         </div>
+        <p className="compact-mode-detail">{MODE_DESC[mode]}</p>
         {mode === 'DEEP_POSITIVE' && <div className="deep-options">
           <label className="deep-toggle"><input type="checkbox" checked={deepFull} onChange={(e) => setDeepFull(e.target.checked)} />开启深夜完整检测（三词条，逐行正负配对）</label>
           {full && <>
@@ -261,7 +262,7 @@ export function CheckerPage() {
         </div>}
       </div>
 
-      <div className="card">
+      <div className="card checker-selection">
         <h2>
           <span className="idx-badge">2</span>三个词条
         </h2>
@@ -332,12 +333,12 @@ export function CheckerPage() {
         </div>
       </div>
 
-      <div className="card">
+      <div className="card checker-result">
         <h2>
           <span className="idx-badge">3</span>判定结果
         </h2>
         <div className={`verdict ${statusClass}`}>
-          <div className="verdict-icon">
+          <div className="verdict-icon" key={status}>
             {status === CheckStatus.VALID
               ? '✓'
               : status === CheckStatus.WRONG_ORDER

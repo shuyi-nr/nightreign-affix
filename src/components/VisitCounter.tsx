@@ -53,7 +53,6 @@ export function VisitCounter() {
   }, [production, attempt]);
   return (
     <div className="visit-counter">
-      <div className="small muted">新统计 · 自 2026-10-31 起累计</div>
       <div aria-live="polite">本站累计浏览 <strong>{count != null ? count.toLocaleString('zh-CN') : !production ? '本地预览不计数' : failed && cached ? cached.value.toLocaleString('zh-CN') : failed ? '暂不可用' : '读取中…'}</strong>{(count != null || (production && failed && cached)) && ' 次'}</div>
       {production && failed && <div role="status">
         <p>{cached ? `上次成功读取：${new Date(cached.at).toLocaleString('zh-CN')}（历史缓存，非实时）` : '统计服务暂时无法连接，当前浏览量未知。'}</p>
