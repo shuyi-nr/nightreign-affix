@@ -12,7 +12,7 @@ import { EmptyState } from '../components/EmptyState';
 const PAGE = 50;
 
 type Scope = 'drawable' | 'reference';
-type Card = { kind: 'affix'; entry: CatalogEntry } | { kind: 'reference'; entry: ReferenceEntry };
+type Entry = { kind: 'affix'; entry: CatalogEntry } | { kind: 'reference'; entry: ReferenceEntry };
 
 export function CatalogPage() {
   const [scope, setScope] = useState<Scope>('drawable');
@@ -45,7 +45,7 @@ export function CatalogPage() {
     });
   }, [query, category]);
 
-  const results = useMemo<Card[]>(
+  const results = useMemo<Entry[]>(
     () => (scope === 'drawable' ? drawable.map((e) => ({ kind: 'affix' as const, entry: e })) : references.map((r) => ({ kind: 'reference' as const, entry: r }))),
     [scope, drawable, references],
   );
@@ -87,28 +87,26 @@ export function CatalogPage() {
   };
 
   return (
-    <div>
-      <div className="card">
-        <h2>词条查询</h2>
-        <p className="hint">搜索词条名称、效果说明或 ID；可按分类 / 池子筛选，卡片可一键复制 ID 或加入检测。</p>
-        <div className="filters">
-          <div className="filter-field grow">
-            <label>搜索</label>
+    <div className="catalog-page">
+      <section className="catalog-controls" aria-label="词条筛选">
+        <div className="catalog-filters">
+          <label className="filter-field catalog-search">
+            搜索
             <input className="input" placeholder="例如：物理攻击力 / 血量 / 7000000…" value={query} onChange={(e) => setQuery(e.target.value)} />
-          </div>
-          <div className="filter-field">
-            <label>范围</label>
-            <div className="segmented">
-              <button className={scope === 'drawable' ? 'active' : ''} onClick={() => switchScope('drawable')}>
+          </label>
+          <div className="filter-field catalog-scope-field">
+            <span>范围</span>
+            <div className="segmented catalog-scope" role="group" aria-label="查询范围">
+              <button type="button" className={scope === 'drawable' ? 'active' : ''} aria-pressed={scope === 'drawable'} onClick={() => switchScope('drawable')}>
                 可抽取词条
               </button>
-              <button className={scope === 'reference' ? 'active' : ''} onClick={() => switchScope('reference')}>
+              <button type="button" className={scope === 'reference' ? 'active' : ''} aria-pressed={scope === 'reference'} onClick={() => switchScope('reference')}>
                 参考 / 已移除
               </button>
             </div>
           </div>
-          <div className="filter-field">
-            <label>分类</label>
+          <label className="filter-field">
+            分类
             <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">全部分类</option>
               {categories.map(([cat, count]) => (
@@ -117,92 +115,56 @@ export function CatalogPage() {
                 </option>
               ))}
             </select>
-          </div>
+          </label>
           {scope === 'drawable' && (
             <div className="filter-field">
-              <label>池子</label>
+              <span>来源</span>
               <PoolFilter options={poolOptions} selected={pools} onChange={setPools} />
             </div>
           )}
-          {scope === 'drawable' && hasCurse && (
-            <div className="filter-field">
-              <label>&nbsp;</label>
-              <button type="button" className={`tag-btn${curseOnly ? ' active' : ''}`} onClick={() => setCurseOnly((v) => !v)}>
-                负面
-              </button>
-            </div>
-          )}
-          {scope === 'drawable' && hasRequiresCurse && (
-            <div className="filter-field">
-              <label>&nbsp;</label>
-              <button type="button" className={`tag-btn${requiresCurseOnly ? ' active' : ''}`} onClick={() => setRequiresCurseOnly((v) => !v)}>
-                需诅咒
-              </button>
+          {scope === 'drawable' && (hasCurse || hasRequiresCurse) && (
+            <div className="catalog-toggles" role="group" aria-label="词条属性">
+              {hasCurse && <button type="button" className={`tag-btn${curseOnly ? ' active' : ''}`} aria-pressed={curseOnly} onClick={() => setCurseOnly((v) => !v)}>负面</button>}
+              {hasRequiresCurse && <button type="button" className={`tag-btn${requiresCurseOnly ? ' active' : ''}`} aria-pressed={requiresCurseOnly} onClick={() => setRequiresCurseOnly((v) => !v)}>需诅咒</button>}
             </div>
           )}
         </div>
-      </div>
+      </section>
 
-      <div className="catalog-count">
-        共 {total} 条
+      <div className="catalog-count" role="status">
+        共 <b>{total}</b> 条
         {scope === 'reference' ? '（参考/已移除词条，不可抽取，仅作资料）' : ''}
       </div>
 
-      <div className="catalog-cards">
-        {results.slice(0, visible).map((card) =>
-          card.kind === 'affix' ? (
-            <div className="catalog-card" key={card.entry.effectId}>
-              <div className="catalog-card-top">
-                <span className="cc-name">
-                  <Highlight text={card.entry.name} query={query} />
-                </span>
-                {card.entry.isCurse && <span className="tag curse">负面</span>}
-                {card.entry.requiresCurse && <span className="tag apool">A池</span>}
-                <span className="cc-cat">{card.entry.category || '—'}</span>
-                <span className="cc-pools">
-                  {card.entry.normalCurrent && <span className="pool-badge">当前</span>}
-                  {card.entry.normalLegacy && <span className="pool-badge">旧池</span>}
-                  {card.entry.deepPositive && <span className="pool-badge">深夜</span>}
-                  {card.entry.deepCurse && <span className="pool-badge">深夜负</span>}
-                </span>
-              </div>
-              <div className="cc-expl">
-                <Highlight text={card.entry.explanation || '—'} query={query} />
-              </div>
-              <div className="cc-foot">
-                <span className="mono muted cc-id">{card.entry.effectId}</span>
-                <span className="cc-actions">
-                  <button className="btn ghost small" onClick={() => copyId(card.entry.effectId)}>
-                    复制 ID
-                  </button>
-                  <button className="btn small" onClick={() => addToChecker(card.entry)}>
-                    添加到检测
-                  </button>
-                </span>
-              </div>
+      {total > 0 ? <ul className="catalog-list" role="list" aria-label="词条目录">
+        {results.slice(0, visible).map((row) => (
+          <li className="catalog-entry" key={`${row.kind}-${row.entry.effectId}`}>
+            <div className="catalog-entry-copy">
+              <h2><Highlight text={row.entry.name} query={query} /></h2>
+              <p><Highlight text={(row.kind === 'affix' ? row.entry.explanation : row.entry.effect) || '—'} query={query} /></p>
+              {row.kind === 'reference' && row.entry.note && <p className="catalog-entry-note">注：{row.entry.note}</p>}
             </div>
-          ) : (
-            <div className="catalog-card" key={`ref-${card.entry.effectId}`}>
-              <div className="catalog-card-top">
-                <span className="cc-name">{card.entry.name}</span>
+            <div className="catalog-entry-meta">
+              <span className="catalog-entry-id"><Highlight text={String(row.entry.effectId)} query={query} /></span>
+              <span className="catalog-entry-category">{(row.kind === 'affix' ? row.entry.category : row.entry.type) || '—'}</span>
+              {row.kind === 'affix' ? <>
+                {row.entry.normalCurrent && <span className="pool-badge">当前池</span>}
+                {row.entry.normalLegacy && <span className="pool-badge">旧池</span>}
+                {row.entry.deepPositive && <span className="pool-badge deep">深夜</span>}
+                {row.entry.deepCurse && <span className="pool-badge deep">深夜负面</span>}
+                {row.entry.isCurse && <span className="tag curse">负面</span>}
+                {row.entry.requiresCurse && <span className="tag apool">A池·需诅咒</span>}
+              </> : (
                 <span className="tag curse">已移除</span>
-                <span className="cc-cat">{card.entry.type || '—'}</span>
-              </div>
-              <div className="cc-expl">{card.entry.effect || '—'}</div>
-              {card.entry.note && <div className="cc-note">注：{card.entry.note}</div>}
-              <div className="cc-foot">
-                <span className="mono muted cc-id">{card.entry.effectId}</span>
-                <span className="cc-actions">
-                  <button className="btn ghost small" onClick={() => copyId(card.entry.effectId)}>
-                    复制 ID
-                  </button>
-                </span>
-              </div>
+              )}
             </div>
-          ),
-        )}
-        {total === 0 && <EmptyState icon="🔍" title="无匹配结果" hint="试试调整搜索关键词或筛选条件" />}
-      </div>
+            <div className="catalog-entry-actions">
+              <button type="button" className="btn ghost small" onClick={() => copyId(row.entry.effectId)}>复制 ID</button>
+              {row.kind === 'affix' && <button type="button" className="btn small catalog-add" onClick={() => addToChecker(row.entry)}>添加到检测</button>}
+            </div>
+          </li>
+        ))}
+      </ul> : <EmptyState icon="◇" title="无匹配结果" hint="试试调整搜索关键词或筛选条件" />}
 
       {visible < total && (
         <div className="catalog-more">
@@ -212,7 +174,7 @@ export function CatalogPage() {
         </div>
       )}
 
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }

@@ -7,11 +7,13 @@ import { createServer } from 'node:http';
 
 const candidate = process.argv.includes('--candidate');
 const live = process.argv.includes('--live') || candidate;
-const origin = live ? 'https://shuyi-nr.github.io/nightreign-affix/' : 'http://127.0.0.1:4176/';
+const sitePath = '/nightreign-affix/';
+const origin = (live ? 'https://shuyi-nr.github.io' : 'http://127.0.0.1:4176') + sitePath;
 const server = live ? null : createServer((req, res) => {
   try {
     const path = new URL(req.url, origin).pathname;
-    const file = join(process.cwd(), 'dist', path === '/' ? 'index.html' : path);
+    if (!path.startsWith(sitePath)) { res.writeHead(404); res.end(); return; }
+    const file = join(process.cwd(), 'dist', path.slice(sitePath.length) || 'index.html');
     const type = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.png') ? 'image/png' : file.endsWith('.jpg') ? 'image/jpeg' : file.endsWith('.webmanifest') ? 'application/manifest+json' : 'text/html';
     res.writeHead(200, { 'Content-Type': type }); res.end(readFileSync(file));
   } catch { res.writeHead(404); res.end(); }
@@ -25,6 +27,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws;
 const pending = new Map();
 const errors = [];
+const failedAssets = new Set();
 let statisticRequests = 0;
 let sequence = 0;
 const assert = (v, name) => { if (!v) throw new Error(name); console.log('PASS ' + name); };
@@ -42,10 +45,14 @@ try {
     const m = JSON.parse(data);
     if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.reject(m.error) : p.resolve(m.result); }
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails);
+    if (m.method === 'Network.responseReceived') {
+      const { url, status } = m.params.response;
+      if (url.startsWith(origin) && status >= 400) failedAssets.add(`${status} ${url}`);
+    }
     if (m.method === 'Network.requestWillBeSent' && m.params.request.method === 'POST' && m.params.request.url.startsWith('https://busuanzi.meuicat.com/api')) statisticRequests++;
     if (m.method === 'Fetch.requestPaused') {
       if (candidate && m.params.request.url.startsWith(origin)) {
-        const path = new URL(m.params.request.url).pathname.slice('/nightreign-affix/'.length) || 'index.html';
+        const path = new URL(m.params.request.url).pathname.slice(sitePath.length) || 'index.html';
         try {
           const body = readFileSync(join('dist', path)).toString('base64');
           const mime = path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : path.endsWith('.png') ? 'image/png' : 'text/html';
@@ -72,6 +79,25 @@ try {
   };
   const click = (text) => evaluate(`Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()===${JSON.stringify(text)})?.click()`);
   const fill = (selector, value) => evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  const setMobileWidth = (width) => send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true });
+  const verifyMobileRoutes = async (width) => {
+    await setMobileWidth(width);
+    for (const page of ['catalog', 'heroes', 'bosses', 'nightlord', 'world', 'hollow', 'rules', 'check']) {
+      const pageSelector = `[data-page="${page}"]`;
+      await evaluate(`document.querySelector(${JSON.stringify('.feature-nav button' + pageSelector)}).click()`);
+      await waitFor(`Boolean(document.querySelector(${JSON.stringify('main' + pageSelector + ' h1')}))`, page + ' route');
+      if (page === 'rules') {
+        await evaluate('document.querySelectorAll("details.rule-section").forEach(section => { section.open = true; })');
+      }
+      if (page === 'catalog') {
+        assert(await evaluate(`[...document.querySelectorAll('.catalog-entry-meta :is(.pool-badge,.tag)')].every(label => label.scrollWidth <= label.clientWidth)`), `catalog source labels fit at ${width}px`);
+      }
+      if (!await evaluate('document.documentElement.scrollWidth <= innerWidth && document.body.scrollWidth <= innerWidth')) {
+        throw new Error(`${page} exceeds the ${width}px viewport`);
+      }
+    }
+    assert(true, `all eight routes fit at ${width}px`);
+  };
   await send('Runtime.enable');
   await send('Page.enable');
   await send('Network.enable');
@@ -92,7 +118,8 @@ try {
     await send('Fetch.enable', { patterns: [...(candidate ? [{urlPattern:origin+'*',requestStage:'Request'}] : []), { urlPattern: '*busuanzi.meuicat.com/*', requestStage: 'Request' }] });
     await send('Page.reload');
     await waitFor('!!document.querySelector(".visit-counter [role=" + "status" + "]")', 'counter failure fallback');
-    assert(await evaluate('!!document.querySelector(".mode-grid")'), 'blocked statistics do not break the checker');
+    assert(await evaluate('!!document.querySelector(".mode-selector")'), 'blocked statistics do not break the checker');
+    await verifyMobileRoutes(390);
   } else {
     await go('#/check?mode=CURRENT_NORMAL&ids=6630000,6630100,7000000');
     assert(await evaluate('!!document.querySelector(".maochi") && !document.querySelector(".maochi-launcher")'), 'desktop keeps the original four-character sticker');
@@ -122,7 +149,7 @@ try {
     await evaluate('document.querySelector(".feature-nav button[data-page=check]").click()');
     await waitFor('document.querySelector(".verdict-status")?.textContent === "合法"', 'navigation preserves pair');
     assert(true, 'tab switching preserves deep state');
-    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await setMobileWidth(390);
     await pause(300);
     assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'mobile has no horizontal overflow');
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
@@ -133,33 +160,41 @@ try {
     };
     assert(await evaluate('document.querySelector(".maochi-launcher")?.getBoundingClientRect().height >= 44'), 'mobile cheese launcher visible with touch target');
     await tap('.maochi-launcher');
-    await waitFor('!!document.querySelector(".maochi-mobile.is-playing .maochi-panel")', 'touch plays real audio');
+    await waitFor('!!document.querySelector(".maochi-tool.is-playing .maochi-panel")', 'touch plays real audio');
     assert(await evaluate('document.querySelectorAll(".maochi-tiles .mc").length === 4'), 'touch opens four-character sound menu');
     for (const width of [320, 768]) {
-      await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true });
+      await setMobileWidth(width);
       await pause(100);
       assert(await evaluate('(()=>{const r=document.querySelector(".maochi-panel").getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && r.top>=0})()'), `sound menu stays inside ${width}px viewport`);
     }
-    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await setMobileWidth(390);
     await pause(100);
     await tap('.maochi-tiles');
-    await waitFor('!!document.querySelector(".maochi-mobile.is-playing")', 'tap replays audio');
+    await waitFor('!!document.querySelector(".maochi-tool.is-playing")', 'tap replays audio');
     mkdirSync('tools/shots', { recursive: true });
     const menuShot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
     writeFileSync('tools/shots/cheese-mobile.png', Buffer.from(menuShot.data, 'base64'));
     await tap('.maochi-close');
     await waitFor('!document.querySelector(".maochi-panel")', 'close cheese menu');
-    assert(await evaluate('!document.querySelector(".maochi-mobile.is-playing")'), 'close stops sound');
-    await evaluate('document.querySelector(".slot-box").click()');
-    await waitFor('!!document.querySelector(".picker-pop")', 'mobile picker');
-    const bounds = await evaluate('(()=>{const r=document.querySelector(".picker-pop").getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height,list:document.querySelector(".picker-list")?.clientHeight}})()');
-    assert(bounds.x === 0 && bounds.y === 0 && bounds.w === 390 && bounds.list > 50, 'mobile picker fills viewport and list scrolls');
-    assert(await evaluate('getComputedStyle(document.querySelector(".maochi-mobile")).visibility === "hidden"'), 'cheese menu stays out of full-screen picker');
+    assert(await evaluate('!document.querySelector(".maochi-tool.is-playing")'), 'close stops sound');
+    const thirdSlot = '.paired-row:nth-child(3) .slot-box';
+    await evaluate(`document.querySelector(${JSON.stringify(thirdSlot)}).scrollIntoView({ block: 'center', behavior: 'instant' })`);
+    await tap(thirdSlot);
+    await waitFor('!!document.querySelector(".picker-pop[open]")', 'mobile picker');
+    await pause(180);
+    assert(await evaluate(`(() => {
+      const picker = document.querySelector('.picker-pop');
+      const r = picker.getBoundingClientRect();
+      return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+        && picker.querySelector('.picker-list').clientHeight > 50;
+    })()`), 'third slot opens a fully visible modal with a scrollable list');
+    assert(await evaluate('getComputedStyle(document.body).overflow === "hidden"'), 'modal locks background scrolling');
     await fill('.picker-search input', '生命');
     await pause(100);
     await click('清空');
     assert(await evaluate('document.querySelector(".picker-search input").value === ""'), 'clear search works');
     await evaluate('document.querySelector(".picker-close").click()');
+    assert(await evaluate(`document.activeElement === document.querySelector(${JSON.stringify(thirdSlot)})`), 'modal returns focus to the third slot');
     await evaluate('document.querySelector(".feedback-panel").open = true; window.open = (url) => {window.feedbackUrl = url};');
     await click('提交问题反馈');
     assert(await evaluate('new URL(window.feedbackUrl).searchParams.get("body").includes("curses")'), 'feedback includes paired reproduction link');
@@ -167,8 +202,7 @@ try {
     const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
     writeFileSync('tools/shots/update-mobile.png', Buffer.from(shot.data, 'base64'));
     // Verify the app still loads from the service-worker cache offline.
-    await evaluate('navigator.serviceWorker.ready.then(()=>true)');
-    await pause(700);
+    await waitFor('Boolean(navigator.serviceWorker.controller)', 'production service worker controls the page');
     const cachedBanners = await evaluate(`(async () => {
       const keys = (await Promise.all((await caches.keys()).map(async name => (await caches.open(name)).keys()))).flat();
       return new Set(keys.map(key => key.url).filter(url => new URL(url).pathname.includes('/art/'))).size;
@@ -182,7 +216,9 @@ try {
     await evaluate('document.querySelector(".feature-nav button[data-page=hollow]").click()');
     await waitFor('document.querySelector(".nightfall-art")?.currentSrc.endsWith("/art/crystal-hollow.jpg") && document.querySelector(".nightfall-art").naturalWidth > 0', 'another feature banner loads offline on first visit');
     await send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    for (const width of [320, 390, 768]) await verifyMobileRoutes(width);
   }
+  assert(failedAssets.size === 0, 'site assets returned no HTTP errors: ' + [...failedAssets].join(', '));
   assert(errors.length === 0, 'no JavaScript runtime exceptions');
 } catch (error) {
   console.error(error);

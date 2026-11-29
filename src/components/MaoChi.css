@@ -1,0 +1,70 @@
+.maochi {
+  position: fixed; right: max(12px, calc((100vw - 1536px) / 2 - 38px)); top: 50%;
+  transform: translateY(-50%); z-index: 40;
+  display: flex; flex-direction: column; align-items: center; gap: 13px;
+  padding: 0; margin: 0; border: 0; background: none; cursor: pointer; opacity: .86;
+}
+.maochi:hover, .maochi.is-playing { opacity: 1; }
+.maochi .mc, .maochi-tiles .mc {
+  display: grid; place-items: center;
+  border: 1px solid #f2dc9d35; color: #312b1c; box-shadow: 0 5px 12px #0002;
+  font: 700 25px/1 'Yuanti SC', 'YouYuan', '幼圆', 'Comic Sans MS', var(--font);
+}
+.maochi .mc {
+  width: 40px; height: 43px; border-radius: 20px;
+  animation: mc-bob 3.4s ease-in-out infinite;
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), box-shadow .18s;
+}
+.maochi-tiles .mc { width: 50px; height: 54px; border-radius: 16px; font-size: 27px; }
+.mc-0 { background: #ceb47c; transform: rotate(-8deg); }
+.mc-1 { background: #a3ac8a; transform: rotate(6deg); }
+.mc-2 { background: #d2bc88; transform: rotate(-5deg); }
+.mc-3 { background: #b5a992; transform: rotate(8deg); }
+.maochi .mc-1 { animation-delay: .4s; }
+.maochi .mc-2 { animation-delay: .8s; }
+.maochi .mc-3 { animation-delay: 1.2s; }
+.maochi .mc:hover {
+  transform: scale(1.18);
+  box-shadow: 0 8px 18px #0008, 0 0 0 3px #fff3;
+}
+.maochi:active .mc, .maochi-tiles:active .mc { transform: scale(.9); }
+.mc-note { color: #f4c04a; font-size: 20px; text-shadow: 0 0 10px #f4c04aaa; animation: mc-note 2s ease-in-out infinite; }
+@keyframes mc-bob { 50% { translate: 0 -7px; } }
+@keyframes mc-note {
+  0%, 100% { opacity: .45; transform: scale(.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.maochi-tool { position: relative; }
+.maochi-launcher {
+  display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 5px 12px;
+  color: #dec790; background: #242724; border: 1px solid #9f8b535e; border-radius: 24px;
+  box-shadow: 0 4px 20px #0005; white-space: nowrap;
+  font: 700 12px/1 'YouYuan', '幼圆', var(--font); cursor: pointer; touch-action: manipulation;
+}
+.maochi-launcher:active { transform: scale(.96); }
+.maochi-cat { font-size: 19px; filter: sepia(.6) saturate(.5); }
+.maochi-sound { font-size: 16px; }
+.maochi-tool.is-playing .maochi-sound { animation: mc-note .7s ease-in-out infinite; }
+.maochi-panel {
+  position: absolute; top: calc(100% + 7px); right: 0; width: min(288px, calc(100vw - 32px));
+  padding: 8px 12px 12px; border: 1px solid #9a8b5766; border-radius: 18px;
+  background: #232622; box-shadow: var(--shadow-lg);
+}
+.maochi-panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  color: #bcc69e; font-size: 12px;
+}
+.maochi-close {
+  display: grid; place-items: center; flex: 0 0 44px; min-height: 44px; border: 0;
+  background: none; color: var(--text-dim); font-size: 24px; cursor: pointer;
+}
+.maochi-tiles {
+  display: flex; justify-content: center; gap: 8px; width: 100%; padding: 6px 0;
+  border: 0; background: none; cursor: pointer; touch-action: manipulation;
+}
+.maochi-status { padding-top: 6px; text-align: center; color: #bcc69e; font-size: 11px; }
+@media (max-width: 360px) {
+  .maochi-launcher { padding-inline: 8px; font-size: 11px; }
+  .maochi-cat, .maochi-sound { font-size: 15px; }
+}

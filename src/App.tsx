@@ -16,15 +16,15 @@ import { buildHash, parseHash } from './lib/url';
 import { SiteIcon } from './components/SiteIcon';
 import { NightfallBackdrop, WorkspaceAtmosphere } from './components/NightfallBackdrop';
 
-const navigation: { page: Page; label: string; hint: string }[] = [
-  { page: 'check', label: '遗物检测', hint: '互斥、顺序与配对' },
-  { page: 'catalog', label: '词条图鉴', hint: '搜索与筛选词条' },
-  { page: 'heroes', label: '角色技能', hint: '属性与遗物加成' },
-  { page: 'bosses', label: '首领抗性', hint: '伤害与异常弱点' },
-  { page: 'nightlord', label: '夜王推算', hint: '用两夜线索推算' },
-  { page: 'world', label: '事件地形', hint: '事件应对与地图' },
-  { page: 'hollow', label: '大空洞', hint: '结晶与上下城' },
-  { page: 'rules', label: '规则更新', hint: '检测口径与日志' },
+const navigation: { page: Page; label: string }[] = [
+  { page: 'check', label: '遗物检测' },
+  { page: 'catalog', label: '词条图鉴' },
+  { page: 'heroes', label: '角色技能' },
+  { page: 'bosses', label: '首领抗性' },
+  { page: 'nightlord', label: '夜王推算' },
+  { page: 'world', label: '事件地形' },
+  { page: 'hollow', label: '大空洞' },
+  { page: 'rules', label: '规则更新' },
 ];
 
 const PAGE_COPY: Record<Exclude<Page, 'check'>, { title: string; description: string }> = {
@@ -88,37 +88,38 @@ export default function App() {
 
   return (
     <div className="app-shell" data-scene={page} data-motion={ambientMotion ? 'on' : 'off'}>
-      <WorkspaceAtmosphere key={page} />
+      <WorkspaceAtmosphere key={`atmo-${page}`} />
+      <NightfallBackdrop key={`backdrop-${page}`} page={page} />
       <button className="skip-content" onClick={() => main.current?.focus()}>跳转到主要内容</button>
       <header className="site-masthead">
         <button className="site-brand" type="button" onClick={() => navigate('check')} aria-label="黑夜君临玩家工具站首页">
           <SiteIcon name="check" /><span><strong>黑夜君临</strong><small>玩家工具站</small></span>
         </button>
-        <button type="button" className="motion-toggle" aria-pressed={ambientMotion} aria-label="背景动效" title="开关全站氛围动效" onClick={toggleAmbientMotion}>
-          <SiteIcon name="spark" /><span>{ambientMotion ? '动效开' : '动效关'}</span>
-        </button>
+        <div className="masthead-tools">
+          <button type="button" className="motion-toggle" aria-pressed={ambientMotion} aria-label="背景动效" title="开关全站氛围动效" onClick={toggleAmbientMotion}>
+            <SiteIcon name="spark" /><span>{ambientMotion ? '动效开' : '动效关'}</span>
+          </button>
+          <MaoChi />
+        </div>
       </header>
       <nav className="feature-nav" aria-label="网站功能">
         {navigation.map(item => (
           <button key={item.page} type="button" data-page={item.page} aria-current={page === item.page ? 'page' : undefined} onClick={() => navigate(item.page)}>
-            <span className="feature-nav-label"><SiteIcon name={item.page} /><span>{item.label}</span></span>
-            <small>{item.hint}</small>
+            {item.label}
           </button>
         ))}
       </nav>
       <main id="site-main" className="site-content" data-page={page} ref={main} tabIndex={-1}>
       {page === 'check' ? (
-        <section className="landing-hero" aria-labelledby="landing-title">
-          <NightfallBackdrop page={page} />
+        <header className="landing-hero">
           <div className="landing-copy">
-            <h1 id="landing-title">遗物合法性检测</h1>
+            <h1>遗物合法性检测</h1>
             <p>核对三条词条的冲突、排序和深夜正负配对。</p>
           </div>
           <span className="landing-version">词条数据 {version}</span>
-        </section>
+        </header>
       ) : (
         <div className="page-heading">
-          <NightfallBackdrop key={page} page={page} />
           <div><h1>{PAGE_COPY[page].title}</h1><p>{PAGE_COPY[page].description}</p></div>
           <div className="page-data-version"><span>当前数据</span><strong>{version}</strong></div>
         </div>
@@ -132,7 +133,6 @@ export default function App() {
       {page === 'world' && <WorldPage />}
       {page === 'hollow' && <HollowPage />}
       </main>
-      <MaoChi />
       <footer className="workspace-footer">
       <Feedback />
       <VisitCounter />

@@ -229,25 +229,18 @@ export function CheckerPage() {
   const orderedEntries = result.orderedAffixes.map((a) => getAffix(a.effectId)).filter(Boolean) as CatalogEntry[];
 
   return (
-    <div className="checker-page">
-      <div className="card checker-modes">
-        <h2>
-          <span className="idx-badge">1</span>检测口径
-        </h2>
-        <p className="hint">选择遗物类型与版本，然后填入三个词条。</p>
-        <div className="mode-grid">
+    <div className="checker-page" data-deep={mode === 'DEEP_POSITIVE'}>
+      <section className="checker-modes" aria-labelledby="check-modes-title">
+        <h2 id="check-modes-title">检测口径</h2>
+        <div className="mode-selector" role="group" aria-labelledby="check-modes-title" aria-describedby="current-mode-detail">
           {MODE_ORDER.map((key) => (
-            <button key={key} className={`mode-card${mode === key ? ' active' : ''}`} aria-pressed={mode === key} title={MODE_DESC[key]} onClick={() => setMode(key)}>
-              <div className="mode-title">
-                {CHECK_MODES[key].title}
-              </div>
-              <div className="mode-detail">{MODE_DESC[key]}</div>
+            <button key={key} type="button" aria-pressed={mode === key} title={MODE_DESC[key]} onClick={() => setMode(key)}>
+              <span className="mode-title">{CHECK_MODES[key].title}</span>
               <span className="mode-count">{candidatesFor(key).length} 条候选</span>
-              <span className="check" aria-hidden="true">✓</span>
             </button>
           ))}
         </div>
-        <p className="compact-mode-detail">{MODE_DESC[mode]}</p>
+        <p className="mode-description" id="current-mode-detail">{full ? '深夜遗物 · 三行正负配对' : MODE_DESC[mode]}</p>
         {mode === 'DEEP_POSITIVE' && <div className="deep-options">
           <label className="deep-toggle"><input type="checkbox" checked={deepFull} onChange={(e) => setDeepFull(e.target.checked)} />开启深夜完整检测（三词条，逐行正负配对）</label>
           {full && <>
@@ -260,17 +253,17 @@ export function CheckerPage() {
             <p className="hint">依据游戏数据表与上游逐行校验规则：正面限深夜 A/B/C 池；需诅咒的词条必须在同一行配负面，其余行不得带负面。当前支持三词条深夜遗物，不读取存档。</p>
           </>}
         </div>}
-      </div>
+      </section>
 
-      <div className="card checker-selection">
-        <h2>
-          <span className="idx-badge">2</span>三个词条
-        </h2>
-        <p className="hint">{full ? '每列为一行配对：上方选正面，下方选对应负面。没有负面的行请留空。' : '点击槽位搜索词条；冲突会实时标红。'}</p>
-        <label className="deep-toggle compatible-toggle">
-          <input type="checkbox" checked={compatibleOnly} onChange={(e) => setCompatibleOnly(e.target.checked)} aria-describedby={compatibleOnly ? 'compatible-selection-hint' : undefined} />
-          只显示可搭配词条
-        </label>
+      <section className="checker-selection" aria-labelledby="check-slots-title">
+        <div className="selection-head">
+          <h2 id="check-slots-title">遗物铭文</h2>
+          <label className="deep-toggle compatible-toggle">
+            <input type="checkbox" checked={compatibleOnly} onChange={(e) => setCompatibleOnly(e.target.checked)} aria-describedby={compatibleOnly ? 'compatible-selection-hint' : undefined} />
+            只显示可搭配词条
+          </label>
+        </div>
+        {full && <p className="hint">每行的正面与负面成对检查。无需负面时请留空。</p>}
         {compatibleOnly && <p className="hint" id="compatible-selection-hint">候选随已选词条更新，只显示能凑成完整组合的词条。选满后可一键调整顺序。</p>}
         <div className="slots">
           {ids.map((id, i) => {
@@ -281,7 +274,7 @@ export function CheckerPage() {
               ? '这条正面词条无需配对负面，请留空。'
               : noCompatibleHint;
             return (
-              <div className="paired-row" key={i}>
+              <div className="paired-row" data-paired={full} key={i}>
                 <AffixPicker
                   num={i + 1}
                   candidates={positiveOptions}
@@ -331,80 +324,90 @@ export function CheckerPage() {
             清空
           </button>
         </div>
-      </div>
+      </section>
 
-      <div className="card checker-result">
-        <h2>
-          <span className="idx-badge">3</span>判定结果
-        </h2>
-        <div className={`verdict ${statusClass}`}>
-          <div className="verdict-icon" key={status}>
-            {status === CheckStatus.VALID
-              ? '✓'
-              : status === CheckStatus.WRONG_ORDER
-                ? '⇄'
-                : status === CheckStatus.INVALID
-                  ? '✕'
-                  : '…'}
-          </div>
-          <div className="verdict-body">
-            <div className="verdict-status">{mode === 'DEEP_POSITIVE' && !full && status === CheckStatus.VALID ? '正面预检通过' : statusLabel(status)}</div>
-            <div className="verdict-msg">{result.message}</div>
-            {status === CheckStatus.INCOMPLETE && (
-              <div className="verdict-sub">已选择 {selectedCount} / 3 个词条，选满后自动判定。</div>
-            )}
-
-            <div className="verdict-tools">
-              {status === CheckStatus.WRONG_ORDER && <button className="btn primary small" onClick={applyOrder}>一键调整顺序{full ? '（保留配对）' : ''}</button>}
-              <button className="btn ghost small" onClick={copySummary}>
-                复制文本摘要
-              </button>
+      <div className="checker-result-column">
+        <aside className="checker-result" aria-labelledby="check-result-title">
+          <h2 id="check-result-title">判定结果</h2>
+          <div className={`verdict ${statusClass}`} tabIndex={0} role="region" aria-label="判定详情">
+            <div className="verdict-seal" aria-hidden="true">
+              <svg viewBox="0 0 96 96" fill="none" className="verdict-rings">
+                <circle cx="48" cy="48" r="43" />
+                <circle cx="48" cy="48" r="33" />
+                <path d="M48 8 88 48 48 88 8 48Z M28 28H68V68H28Z" />
+                <path d="M48 0v12m0 72v12M0 48h12m72 0h12" />
+              </svg>
+              <span className="verdict-icon" key={status}>
+                {status === CheckStatus.VALID
+                  ? '✓'
+                  : status === CheckStatus.WRONG_ORDER
+                    ? '⇄'
+                    : status === CheckStatus.INVALID
+                      ? '✕'
+                      : '◆'}
+              </span>
             </div>
+            <div className="verdict-body">
+              <div className="verdict-reading" role="status">
+                <div className="verdict-status">{mode === 'DEEP_POSITIVE' && !full && status === CheckStatus.VALID ? '正面预检通过' : statusLabel(status)}</div>
+                <div className="verdict-msg">{result.message}</div>
+                {status === CheckStatus.INCOMPLETE && (
+                  <div className="verdict-sub">已刻印 <span>{selectedCount} / 3</span> 枚词条</div>
+                )}
+              </div>
 
-            {result.issues.length > 0 && <div className="reasons-label">违规原因</div>}
-            {result.issues.map((issue, i) => (
-              <div key={i} className={`issue ${issue.kind.toLowerCase()}`}>
-                <div className="issue-title">
-                  {issueIcon(issue.kind)}
-                  {issue.title}
+              <div className="verdict-tools">
+                {status === CheckStatus.WRONG_ORDER && <button className="btn primary small" onClick={applyOrder}>一键调整顺序{full ? '（保留配对）' : ''}</button>}
+                <button className="btn ghost small" onClick={copySummary}>
+                  复制文本摘要
+                </button>
+              </div>
+
+              {result.issues.length > 0 && <div className="reasons-label">违规原因</div>}
+              {result.issues.map((issue, i) => (
+                <div key={i} className={`issue ${issue.kind.toLowerCase()}`}>
+                  <div className="issue-title">
+                    {issueIcon(issue.kind)}
+                    {issue.title}
+                  </div>
+                  <div className="issue-detail">{issue.detail}</div>
                 </div>
-                <div className="issue-detail">{issue.detail}</div>
-              </div>
-            ))}
+              ))}
 
-            {result.warnings.length > 0 && <div className="reasons-label warn">警告提示</div>}
-            {result.warnings.map((w, i) => (
-              <div key={i} className="warning">
-                <div className="issue-title">⚠ {w.title}</div>
-                <div className="issue-detail">{w.detail}</div>
-              </div>
-            ))}
+              {result.warnings.length > 0 && <div className="reasons-label warn">警告提示</div>}
+              {result.warnings.map((w, i) => (
+                <div key={i} className="warning">
+                  <div className="issue-title">⚠ {w.title}</div>
+                  <div className="issue-detail">{w.detail}</div>
+                </div>
+              ))}
 
-            {orderedEntries.length === 3 && (
-              <div className="order-strip">
-                <div className="order-label">{status === CheckStatus.INVALID ? '排序参考（排序不能修复内容违规）' : '正确排序'}{full ? '（正负整行配对移动）' : ''}：</div>
-                <div className="order-flow">
-                  {orderedEntries.map((e, i) => (
-                    <span key={e.effectId} style={{ display: 'inline-flex', alignItems: 'center' }}>
-                      {i > 0 && <span className="order-arrow">→</span>}
-                      <span className="order-chip">
-                        <span className="idx">{i + 1}</span>
-                        <span className="nm">{e.name}</span>
-                        {full && <span className="small muted"> / {getAffix(curses[ids.indexOf(e.effectId)] ?? -1)?.name ?? '无负面'}</span>}
+              {orderedEntries.length === 3 && (
+                <div className="order-strip">
+                  <div className="order-label">{status === CheckStatus.INVALID ? '排序参考（排序不能修复内容违规）' : '正确排序'}{full ? '（正负整行配对移动）' : ''}：</div>
+                  <div className="order-flow">
+                    {orderedEntries.map((e, i) => (
+                      <span key={`${i}-${e.effectId}`} style={{ display: 'inline-flex', alignItems: 'center' }}>
+                        {i > 0 && <span className="order-arrow">→</span>}
+                        <span className="order-chip">
+                          <span className="idx">{i + 1}</span>
+                          <span className="nm">{e.name}</span>
+                          {full && <span className="small muted"> / {getAffix(curses[ids.indexOf(e.effectId)] ?? -1)?.name ?? '无负面'}</span>}
+                        </span>
                       </span>
-                    </span>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
+        </aside>
       </div>
 
-      <div className="card favs">
+      <section className="favs" aria-labelledby="check-favs-title">
         <div className="favs-head">
           <div>
-            <h2>本地收藏</h2>
+            <h2 id="check-favs-title">本地收藏</h2>
             <p className="hint">保存在浏览器本地存储，仅本机可见；可导出备份，清理缓存后导入恢复。</p>
           </div>
           <div className="favs-tools">
@@ -418,7 +421,7 @@ export function CheckerPage() {
           </div>
         </div>
         {favs.length === 0 ? (
-          <EmptyState icon="📦" title="暂无收藏" hint="选满三个词条后点「收藏此组合」即可保存。" />
+          <EmptyState icon="◇" title="暂无收藏" hint="选满三个词条后点「收藏此组合」即可保存。" />
         ) : (
           favs.map((f) => (
             <div key={f.id} className="fav-item">
@@ -457,9 +460,9 @@ export function CheckerPage() {
             </div>
           ))
         )}
-      </div>
+      </section>
 
-      {toast && <div className="toast">{toast}</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 }

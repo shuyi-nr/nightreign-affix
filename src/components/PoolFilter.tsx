@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PoolOption } from '../lib/filter';
 
 interface Props {
@@ -11,6 +11,36 @@ interface Props {
 export function PoolFilter({ options, selected, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const menu = menuRef.current;
+    if (!open || !root || !menu) return;
+
+    const viewport = window.visualViewport;
+    const placeMenu = () => {
+      const anchor = root.getBoundingClientRect();
+      const viewTop = viewport?.offsetTop ?? 0;
+      const viewBottom = viewTop + (viewport?.height ?? window.innerHeight);
+      const above = anchor.top - viewTop - 12;
+      const below = viewBottom - anchor.bottom - 12;
+      const opensUp = below < 300 && above > below;
+      menu.dataset.placement = opensUp ? 'above' : 'below';
+      menu.style.setProperty('--pool-room', `${Math.max(0, opensUp ? above : below)}px`);
+    };
+    placeMenu();
+    window.addEventListener('resize', placeMenu);
+    window.addEventListener('scroll', placeMenu);
+    viewport?.addEventListener('resize', placeMenu);
+    viewport?.addEventListener('scroll', placeMenu);
+    return () => {
+      window.removeEventListener('resize', placeMenu);
+      window.removeEventListener('scroll', placeMenu);
+      viewport?.removeEventListener('resize', placeMenu);
+      viewport?.removeEventListener('scroll', placeMenu);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -54,7 +84,7 @@ export function PoolFilter({ options, selected, onChange }: Props) {
         <span className="caret">▾</span>
       </button>
       {open && (
-        <div className="pool-menu" role="group" aria-label="按池子筛选">
+        <div className="pool-menu" role="group" aria-label="按池子筛选" ref={menuRef}>
           <button type="button" className={`pool-opt all${isAll ? ' on' : ''}`} onClick={() => onChange(new Set())}>
             <span className="cb">{isAll ? '✓' : ''}</span>全部池
           </button>

@@ -2,10 +2,10 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="dark" />
     <meta name="description" content="《艾尔登法环 黑夜君临》遗物三词条合法性检测站（非官方工具，数据仅供参考）" />
-    <meta name="theme-color" content="#0a0c13" />
+    <meta name="theme-color" content="#080a0f" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -31,85 +31,73 @@
     <meta name="twitter:image" content="https://shuyi-nr.github.io/nightreign-affix/og-image.png" />
 
     <style>
-      /* Real loading shell: no remote fonts or artificial startup delay. */
-      html, body { margin: 0; background: #080a10; }
+      /* The loading shell renders before the application styles. */
+      html, body { margin: 0; background: #080a0f; }
+      html:has(#boot-screen), body:has(#boot-screen) {
+        overflow: hidden;
+        scrollbar-gutter: auto;
+        overscroll-behavior: none;
+      }
       .boot-splash {
-        position: fixed; inset: 0; z-index: 1000; cursor: pointer;
-        isolation: isolate; overflow: hidden; box-sizing: border-box;
-        min-height: 100vh; min-height: 100svh; padding: 40px 20px;
+        position: fixed; inset: 0; z-index: 1000; overflow: hidden; box-sizing: border-box;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
-        color: #d4b474; text-align: center;
-        background: radial-gradient(ellipse at 50% 49%, #c9a25c13, transparent 49%),
-          radial-gradient(ellipse at 50% 100%, #24395035, transparent 65%), #080a10;
+        padding: 20px; text-align: center; cursor: pointer; color: #c8aa6e;
+        background: radial-gradient(ellipse at 50% 49%, #161b26, #0e1118 31%, #080a0f 70%);
       }
-      .boot-splash::before {
-        content: ''; position: absolute; z-index: -1; width: min(66vw, 600px); aspect-ratio: 1;
-        border-radius: 50%; border: 1px solid #7192c41a;
-        box-shadow: 0 0 100px #c9a25c08, inset 0 0 90px #101b3655;
-        transform: translateY(-12px) skewX(-18deg) scaleY(.7) rotate(-16deg);
+      .boot-sigil {
+        display: grid; place-items: center; flex: 0 0 auto; position: relative;
+        width: 46px; height: 46px; margin-bottom: 23px;
       }
-      .boot-kicker { font: italic 10px/1.6 Georgia, serif; letter-spacing: .42em; color: #9a8660; margin-bottom: 48px; }
-      .boot-sigil { position: relative; width: 30px; height: 30px; margin-bottom: 24px; border: 1px solid #c9a25c80; transform: rotate(45deg); box-shadow: 0 0 24px #c9a25c15; }
-      .boot-sigil::before { content: ''; position: absolute; inset: 7px; border: 1px solid #e8c884; }
+      .boot-sigil::before, .boot-sigil::after {
+        content: ''; position: absolute; transform: rotate(45deg); border: 1px solid currentColor;
+      }
+      .boot-sigil::before { inset: 7px; opacity: .45; }
+      .boot-sigil::after { inset: 15px; background: #c8aa6e1c; box-shadow: 0 0 12px #c8aa6e28; }
       .boot-title {
-        position: relative; isolation: isolate; margin: 8px 0 28px;
-        font-family: 'STKaiti', 'KaiTi', '楷体', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
-        font-size: clamp(32px, 7.2vw, 102px); font-style: italic; font-weight: 900; line-height: 1.4; letter-spacing: .025em;
-        color: #edcf94; white-space: nowrap; transform: skewX(-13deg);
+        margin: 0; color: #e2c992;
+        font: 600 clamp(25px, 7vw, 58px)/1.3 Cinzel, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', SimSun, serif;
+        letter-spacing: .13em;
       }
-      .boot-title::after {
-        content: ''; position: absolute; left: -4%; right: -8%; bottom: 11%; height: 2px;
-        background: linear-gradient(90deg, transparent, #7494bd80 12%, #fff2cc 64%, #b78939 86%, transparent);
-        box-shadow: 0 7px 0 #c9a25c13, 0 0 16px #dfc48a65;
-        clip-path: polygon(0 70%, 95% 0, 100% 30%, 10% 100%);
+      .boot-text { margin: 13px 0 0; color: #9ba4b5; font: 12px/1.6 system-ui, sans-serif; letter-spacing: .16em; }
+      .boot-progress { position: relative; width: min(62vw, 264px); height: 1px; flex: 0 0 auto; margin-top: 23px; }
+      .boot-progress::before, .boot-progress::after { content: ''; position: absolute; inset: 0; }
+      .boot-progress::before { background: linear-gradient(90deg, transparent, #c8aa6e52, transparent); }
+      .boot-progress::after {
+        background: linear-gradient(90deg, transparent, #c8aa6e88 23%, #e2c992 50%, #c8aa6e88 77%, transparent);
+        box-shadow: 0 0 8px #c8aa6e30;
+        transform-origin: center;
+        opacity: .55;
+        transition: opacity .3s ease-out;
+        animation: boot-unfurl 1.7s cubic-bezier(.2, .75, .2, 1) both;
       }
-      /* Give the italic glyphs room to extend beyond their text run. */
-      .boot-title-text, .boot-shine { padding: 12px .42em 24px; }
-      .boot-title-text { display: block; }
-      @supports (-webkit-background-clip: text) {
-        .boot-title-text {
-          background: linear-gradient(168deg, #fff9df 8%, #e6ce97 35%, #c69a50 48%, #fff2bf 54%, #d5af62 66%, #76532b 91%);
-          -webkit-background-clip: text; background-clip: text; color: transparent;
-        }
+      .boot-splash[data-ready='true'] .boot-progress::after { opacity: 1; }
+      @keyframes boot-unfurl { from { transform: scaleX(.025); } to { transform: scaleX(1); } }
+      .boot-skip {
+        margin-top: 11px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 0;
+        background: transparent; color: #9ba4b5; font: 12px system-ui, sans-serif; cursor: pointer;
       }
-      .boot-shine { display: none; }
-      @supports (-webkit-background-clip: text) {
-        .boot-shine {
-          display: block; position: absolute; inset: 0; z-index: 2;
-          pointer-events: none; color: transparent; text-shadow: none;
-          background-image: linear-gradient(108deg, transparent 42%, #eaf5ff77 46%, #fff 49%, #fff 51%, #eaf5ff77 54%, transparent 58%);
-          background-size: 250% 100%; background-repeat: no-repeat;
-          -webkit-background-clip: text; background-clip: text;
-          animation: boot-shine-pass 3.8s ease-in-out infinite;
-        }
-      }
-      .boot-rule { display: flex; align-items: center; gap: 14px; width: min(72vw, 390px); margin-top: 6px; }
-      .boot-rule::before, .boot-rule::after { content: ''; height: 1px; flex: 1; background: linear-gradient(90deg, transparent, #c9a25c70); }
-      .boot-rule::after { transform: rotate(180deg); }
-      .boot-rule span { width: 4px; height: 4px; border: 1px solid #c9a25c; transform: rotate(45deg); }
-      .boot-text { margin: 32px 0 0; font: 10px/1.7 system-ui, sans-serif; letter-spacing: .35em; color: #8c8990; }
-      .boot-progress { position: relative; overflow: hidden; width: 96px; height: 1px; background: #c9a25c20; margin-top: 16px; }
-      .boot-progress::after { content: ''; position: absolute; width: 50%; height: 100%; background: linear-gradient(90deg, transparent, #e8c884, transparent); animation: boot-travel 2s ease-in-out infinite; }
-      .boot-skip { margin-top: 25px; min-height: 44px; padding: 8px 20px; border: 1px solid #c9a25c45; border-radius: 24px; background: #11151dcc; color: #b9aa8f; font: 12px system-ui, sans-serif; cursor: pointer; letter-spacing: .15em; }
-      .boot-skip:focus-visible { outline: 2px solid #edcf94; outline-offset: 4px; }
-      .boot-recovery { max-width: 340px; margin: 16px 24px 0; color: #b9aa8f; font: 13px/1.8 system-ui, sans-serif; text-align: center; }
+      .boot-skip:hover { color: #e2c992; }
+      .boot-skip:focus-visible { outline: 1px solid #e2c992; outline-offset: 1px; }
+      .boot-recovery { max-width: 340px; margin: 9px 0 0; color: #9ba4b5; font: 12px/1.6 system-ui, sans-serif; }
       .boot-recovery[hidden] { display: none; }
-      .boot-recovery p { margin: 8px 0; }
-      .boot-recovery .boot-skip { margin-top: 8px; }
-      .boot-recovery small { display: block; margin-top: 8px; color: #8e929c; }
-      @keyframes boot-shine-pass { 0%, 4% { background-position: 120% 50%; } 48%, 100% { background-position: -120% 50%; } }
-      @keyframes boot-travel { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
-      @media (max-width: 480px) { .boot-kicker { font-size: 9px; letter-spacing: .22em; margin-bottom: 30px; } .boot-title { letter-spacing: 0; margin-bottom: 18px; } .boot-splash::before { width: 86vw; } }
-      @media (prefers-reduced-motion: reduce) { .boot-title, .boot-progress::after, .boot-shine { animation: none; } .boot-shine { display: none; } }
+      .boot-recovery p { margin: 3px 0; }
+      .boot-recovery .boot-skip { border: 1px solid #c8aa6e52; margin-top: 5px; }
+      .boot-recovery small { display: block; margin-top: 6px; color: #818da1; }
+      @media (max-height: 400px) {
+        .boot-sigil { margin-bottom: 8px; }
+        .boot-progress { margin-top: 10px; }
+        .boot-skip { margin-top: 4px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-splash .boot-progress::after { animation: none; transition: none; }
+      }
     </style>
   </head>
   <body>
     <div id="root" inert></div>
       <div id="boot-screen" class="boot-splash" aria-label="黑夜从未结束，正在加载遗物检测站">
-        <div class="boot-kicker" aria-hidden="true">ELDEN RING NIGHTREIGN</div>
         <div class="boot-sigil" aria-hidden="true"></div>
-        <h1 class="boot-title"><span class="boot-title-text">黑夜从未结束</span><span class="boot-shine" aria-hidden="true">黑夜从未结束</span></h1>
-        <div class="boot-rule" aria-hidden="true"><span></span></div>
+        <h1 class="boot-title">黑夜从未结束</h1>
         <p class="boot-text">正在唤醒遗物档案</p>
         <div class="boot-progress" aria-hidden="true"></div>
         <button class="boot-skip" type="button">点击跳过</button>
@@ -174,6 +162,7 @@
         function appReady() {
           if (ready) return;
           ready = true;
+          screen.dataset.ready = 'true';
           clearTimeout(slowTimer);
           clearTimeout(retryTimer);
           observer.disconnect();
