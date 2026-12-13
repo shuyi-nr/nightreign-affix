@@ -5,7 +5,8 @@ export function prepareIntro(): () => void {
   if (!screen) { root?.removeAttribute('inert'); return () => {}; }
   const sessionKey = 'nightreign.intro.seen.v1';
   let seen = false;
-  try { seen = sessionStorage.getItem(sessionKey) === '1'; } catch { /* storage optional */ }
+  try { seen = localStorage.getItem(sessionKey) === '1'; } catch { /* storage optional */ }
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const started = Number(screen.dataset.started ?? performance.now());
   let ready = false;
   let finished = false;
@@ -18,7 +19,7 @@ export function prepareIntro(): () => void {
     screen.remove();
     root?.removeAttribute('inert');
     document.removeEventListener('nr-intro-skip', skip);
-    try { sessionStorage.setItem(sessionKey, '1'); } catch { /* storage optional */ }
+    try { localStorage.setItem(sessionKey, '1'); } catch { /* storage optional */ }
     if (restoreFocus) root?.querySelector<HTMLElement>('button, a, input')?.focus();
   };
   const skip = () => {
@@ -33,7 +34,8 @@ export function prepareIntro(): () => void {
     if (ready) return;
     ready = true;
     document.dispatchEvent(new Event('nr-app-ready'));
-    const remaining = seen || screen.dataset.skip === 'true' ? 0 : Math.max(0, 2000 - (performance.now() - started));
+    const remaining = seen || reduceMotion || screen.dataset.skip === 'true'
+      ? 0 : Math.max(0, 950 - (performance.now() - started));
     if (remaining === 0) finish();
     else timer = window.setTimeout(finish, remaining);
   };

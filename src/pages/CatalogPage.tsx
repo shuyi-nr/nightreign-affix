@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { catalog } from '../lib/catalog';
+import { type MutableRefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { catalog, getAffix } from '../lib/catalog';
 import type { CatalogEntry, ReferenceEntry } from '../lib/types';
-import { filterCandidates, poolOptionsFor } from '../lib/filter';
+import { filterCandidates, poolOptionsFor, type FilterState } from '../lib/filter';
 import { copyText } from '../lib/clipboard';
-import { addEntry } from '../lib/checkerAdd';
-import { buildHash, readHash } from '../lib/url';
+import { planAddition, type CatalogAction } from '../lib/checkerAdd';
+import { CHECK_MODES } from '../lib/engine';
+import { readHash, writeHash, type HashState } from '../lib/url';
 import { Highlight } from '../components/Highlight';
 import { PoolFilter } from '../components/PoolFilter';
 import { EmptyState } from '../components/EmptyState';
@@ -14,14 +15,78 @@ const PAGE = 50;
 type Scope = 'drawable' | 'reference';
 type Entry = { kind: 'affix'; entry: CatalogEntry } | { kind: 'reference'; entry: ReferenceEntry };
 
-export function CatalogPage() {
-  const [scope, setScope] = useState<Scope>('drawable');
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('');
-  const [pools, setPools] = useState<Set<number>>(() => new Set());
-  const [curseOnly, setCurseOnly] = useState(false);
-  const [requiresCurseOnly, setRequiresCurseOnly] = useState(false);
-  const [visible, setVisible] = useState(PAGE);
+type Pending = {
+  entry: CatalogEntry;
+  state: HashState;
+  action: Exclude<CatalogAction, { kind: 'add' }>;
+};
+
+function ConfirmAddition({ pending, close, apply }: {
+  pending: Pending;
+  close: () => void;
+  apply: (next: HashState) => void;
+}) {
+  const { action, entry, state } = pending;
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  useEffect(() => {
+    window.addEventListener('hashchange', close);
+    return () => window.removeEventListener('hashchange', close);
+  }, [close]);
+  const name = (id: number | null | undefined) => id == null ? '空槽' : getAffix(id)?.name ?? id;
+
+  return (
+    <dialog className="picker-pop catalog-confirm" ref={dialog} aria-labelledby="add-title"
+      onCancel={close} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+      <div className="picker-panel">
+        <div className="picker-topline">
+          <h2 className="picker-title" id="add-title">
+            {action.kind === 'switch' ? '切换检测口径' : action.kind === 'pair' ? '选择负面配对行' : '选择替换槽位'}
+          </h2>
+          <button className="picker-close" type="button" onClick={close} aria-label="关闭">×</button>
+        </div>
+        <p>{entry.name}</p>
+        {action.kind === 'switch' ? <>
+          <p className="hint">这条词条不在当前检测范围内。切换到「{CHECK_MODES[action.next.mode].title}」会清空当前组合和配对，已保存的收藏不受影响。</p>
+          <button className="btn primary" type="button" onClick={() => apply(action.next)}>切换并添加</button>
+        </> : <>
+          <p className="hint">{action.kind === 'pair' ? '选择对应的正面词条，已有的同行负面将被替换。'
+            : state.deepFull ? '仅替换所选行的正面词条，并清除该行原有配对。' : '三个槽位已满，请选择要替换的词条。'}</p>
+          {action.choices.map((next, i) => (
+            <button key={i} className="btn catalog-choice" type="button" onClick={() => apply(next)}>
+              <span>第 {i + 1} 行　{name(state.ids[i])}</span>
+              {state.deepFull && <small>原负面　{name(state.curses?.[i])}</small>}
+            </button>
+          ))}
+        </>}
+        <button type="button" className="btn ghost" onClick={close}>取消</button>
+      </div>
+    </dialog>
+  );
+}
+
+export interface CatalogView extends FilterState {
+  scope: Scope;
+  filtersOpen: boolean;
+  visible: number;
+  top: number;
+}
+
+export function CatalogPage({ lastView }: { lastView: MutableRefObject<CatalogView | null> }) {
+  const saved = lastView.current;
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(saved?.filtersOpen ?? false);
+  const [scope, setScope] = useState<Scope>(saved?.scope ?? 'drawable');
+  const [query, setQuery] = useState(saved?.query ?? '');
+  const [category, setCategory] = useState(saved?.category ?? '');
+  const [pools, setPools] = useState(() => new Set(saved?.pools));
+  const [curseOnly, setCurseOnly] = useState(saved?.curseOnly ?? false);
+  const [requiresCurseOnly, setRequiresCurseOnly] = useState(saved?.requiresCurseOnly ?? false);
+  const [visible, setVisible] = useState(saved?.visible ?? PAGE);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -51,10 +116,15 @@ export function CatalogPage() {
   );
   const total = results.length;
 
-  // reset the lazy-load window whenever the result set changes
+  const previousResults = useRef(results);
   useEffect(() => {
-    setVisible(PAGE);
+    if (previousResults.current !== results) setVisible(PAGE);
+    previousResults.current = results;
   }, [results]);
+
+  useEffect(() => () => {
+    if (toastTimer.current != null) window.clearTimeout(toastTimer.current);
+  }, []);
 
   const categories = useMemo(() => {
     const m = new Map<string, number>();
@@ -77,9 +147,22 @@ export function CatalogPage() {
     [showToast],
   );
 
-  const addToChecker = useCallback((e: CatalogEntry) => {
-    window.location.hash = buildHash(addEntry(readHash(), e));
-  }, []);
+  const apply = (next: HashState) => {
+    lastView.current = { scope, query, category, pools, curseOnly, requiresCurseOnly, filtersOpen, visible, top: window.scrollY };
+    setPending(null);
+    writeHash(next);
+  };
+
+  const addToChecker = (entry: CatalogEntry) => {
+    const state = readHash();
+    const action = planAddition(state, entry);
+    if (action.kind === 'add') apply(action.next);
+    else setPending({ entry, state, action });
+  };
+
+  const activeFilters = [category, ...(scope === 'drawable'
+    ? [pools.size && `${pools.size} 个池`, curseOnly && '负面', requiresCurseOnly && '需诅咒'] : [])]
+    .filter(Boolean).join(' · ');
 
   const switchScope = (s: Scope) => {
     setScope(s);
@@ -89,11 +172,15 @@ export function CatalogPage() {
   return (
     <div className="catalog-page">
       <section className="catalog-controls" aria-label="词条筛选">
-        <div className="catalog-filters">
+        <div className="catalog-filters" data-open={filtersOpen}>
           <label className="filter-field catalog-search">
             搜索
             <input className="input" placeholder="例如：物理攻击力 / 血量 / 7000000…" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
+          <button type="button" className="btn catalog-expand" aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen(v => !v)}>
+            {filtersOpen ? '收起筛选' : '筛选'}{activeFilters && ` · ${activeFilters}`} {filtersOpen ? '▴' : '▾'}
+          </button>
           <div className="filter-field catalog-scope-field">
             <span>范围</span>
             <div className="segmented catalog-scope" role="group" aria-label="查询范围">
@@ -174,6 +261,7 @@ export function CatalogPage() {
         </div>
       )}
 
+      {pending && <ConfirmAddition pending={pending} close={() => setPending(null)} apply={apply} />}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );

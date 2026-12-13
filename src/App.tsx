@@ -1,20 +1,38 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { catalog } from './lib/catalog';
 import { CheckerPage } from './pages/CheckerPage';
-import { CatalogPage } from './pages/CatalogPage';
-import { RulesPage } from './pages/RulesPage';
 import { MaoChi } from './components/MaoChi';
 import { VisitCounter } from './components/VisitCounter';
 import { Feedback } from './components/Feedback';
-import { HeroesPage } from './pages/HeroesPage';
-import { BossesPage } from './pages/BossesPage';
-import { NightlordPage, type NightlordSelection } from './pages/NightlordPage';
-import { WorldPage } from './pages/WorldPage';
-import { HollowPage } from './pages/HollowPage';
+import type { NightlordSelection } from './pages/NightlordPage';
+import type { CatalogView } from './pages/CatalogPage';
 import type { Page } from './lib/url';
-import { buildHash, parseHash } from './lib/url';
+import { parseHash, writeHash } from './lib/url';
 import { SiteIcon } from './components/SiteIcon';
 import { NightfallBackdrop, WorkspaceAtmosphere } from './components/NightfallBackdrop';
+
+const CatalogPage = lazy(() => import('./pages/CatalogPage').then(m => ({ default: m.CatalogPage })));
+const RulesPage = lazy(() => import('./pages/RulesPage').then(m => ({ default: m.RulesPage })));
+const HeroesPage = lazy(() => import('./pages/HeroesPage').then(m => ({ default: m.HeroesPage })));
+const BossesPage = lazy(() => import('./pages/BossesPage').then(m => ({ default: m.BossesPage })));
+const NightlordPage = lazy(() => import('./pages/NightlordPage').then(m => ({ default: m.NightlordPage })));
+const WorldPage = lazy(() => import('./pages/WorldPage').then(m => ({ default: m.WorldPage })));
+const HollowPage = lazy(() => import('./pages/HollowPage').then(m => ({ default: m.HollowPage })));
+
+// A missing page chunk must not take down navigation or the local checker.
+class PageBoundary extends Component<{ children: ReactNode }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (this.state.failed) return (
+      <div className="warning" role="alert">
+        此页暂时无法加载。请检查网络后重试，或返回遗物检测。
+        <button type="button" className="btn small" onClick={() => window.location.reload()}>重新加载</button>
+      </div>
+    );
+    return this.props.children;
+  }
+}
 
 const navigation: { page: Page; label: string }[] = [
   { page: 'check', label: '遗物检测' },
@@ -37,15 +55,11 @@ const PAGE_COPY: Record<Exclude<Page, 'check'>, { title: string; description: st
   rules: { title: '规则与更新', description: '数据口径、检测规则与历次更新，集中查阅。' },
 };
 
-const motionKey = 'nightreign-affix.ambient-motion';
-
 export default function App() {
   const [page, setPage] = useState<Page>(() => parseHash(window.location.hash).page);
   const [nightlordSelection, setNightlordSelection] = useState<NightlordSelection>({ first: '', second: '', earth: '', scope: 'all' });
-  const [ambientMotion, setAmbientMotion] = useState(() => {
-    try { return localStorage.getItem(motionKey) !== 'off'; } catch { return true; }
-  });
   const main = useRef<HTMLElement>(null);
+  const lastCatalog = useRef<CatalogView | null>(null);
   const focusDestination = useRef(false);
   const version = page === 'world' || page === 'hollow'
     ? '探索资料 · 2026.11.02'
@@ -62,7 +76,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    const top = page === 'catalog' ? lastCatalog.current?.top ?? 0 : 0;
+    window.scrollTo({ top, behavior: 'instant' });
+    if (page === 'catalog') lastCatalog.current = null;
     if (focusDestination.current) {
       focusDestination.current = false;
       main.current?.focus({ preventScroll: true });
@@ -78,60 +94,58 @@ export default function App() {
     setPage(p);
     // keep current check state when switching back to the checker
     const cur = parseHash(window.location.hash);
-    window.location.hash = buildHash({ ...cur, page: p });
-  };
-  const toggleAmbientMotion = () => {
-    const next = !ambientMotion;
-    setAmbientMotion(next);
-    try { localStorage.setItem(motionKey, next ? 'on' : 'off'); } catch { /* Optional preference. */ }
+    writeHash({ ...cur, page: p });
   };
 
   return (
-    <div className="app-shell" data-scene={page} data-motion={ambientMotion ? 'on' : 'off'}>
+    <div className="app-shell" data-scene={page}>
       <WorkspaceAtmosphere key={`atmo-${page}`} />
       <NightfallBackdrop key={`backdrop-${page}`} page={page} />
       <button className="skip-content" onClick={() => main.current?.focus()}>跳转到主要内容</button>
       <header className="site-masthead">
         <button className="site-brand" type="button" onClick={() => navigate('check')} aria-label="黑夜君临玩家工具站首页">
-          <SiteIcon name="check" /><span><strong>黑夜君临</strong><small>玩家工具站</small></span>
+          <SiteIcon name="crest" /><span><strong>黑夜君临</strong><small>NIGHTREIGN</small></span>
         </button>
+        <nav className="feature-nav" aria-label="网站功能">
+          {navigation.map(item => (
+            <button key={item.page} type="button" data-page={item.page} aria-current={page === item.page ? 'page' : undefined} onClick={() => navigate(item.page)}>
+              {item.label}
+            </button>
+          ))}
+        </nav>
         <div className="masthead-tools">
-          <button type="button" className="motion-toggle" aria-pressed={ambientMotion} aria-label="背景动效" title="开关全站氛围动效" onClick={toggleAmbientMotion}>
-            <SiteIcon name="spark" /><span>{ambientMotion ? '动效开' : '动效关'}</span>
-          </button>
           <MaoChi />
         </div>
       </header>
-      <nav className="feature-nav" aria-label="网站功能">
-        {navigation.map(item => (
-          <button key={item.page} type="button" data-page={item.page} aria-current={page === item.page ? 'page' : undefined} onClick={() => navigate(item.page)}>
-            {item.label}
-          </button>
-        ))}
-      </nav>
       <main id="site-main" className="site-content" data-page={page} ref={main} tabIndex={-1}>
       {page === 'check' ? (
         <header className="landing-hero">
           <div className="landing-copy">
             <h1>遗物合法性检测</h1>
-            <p>核对三条词条的冲突、排序和深夜正负配对。</p>
+            <p>核对词条冲突、排列顺序与深夜配对</p>
           </div>
-          <span className="landing-version">词条数据 {version}</span>
+          <span className="landing-version">词条数据　{version}</span>
         </header>
       ) : (
         <div className="page-heading">
           <div><h1>{PAGE_COPY[page].title}</h1><p>{PAGE_COPY[page].description}</p></div>
-          <div className="page-data-version"><span>当前数据</span><strong>{version}</strong></div>
+          <div className="page-data-version">{version}</div>
         </div>
       )}
       {page === 'check' && <CheckerPage />}
-      {page === 'catalog' && <CatalogPage />}
-      {page === 'rules' && <RulesPage />}
-      {page === 'heroes' && <HeroesPage />}
-      {page === 'bosses' && <BossesPage />}
-      {page === 'nightlord' && <NightlordPage selection={nightlordSelection} onChange={setNightlordSelection}/>}
-      {page === 'world' && <WorldPage />}
-      {page === 'hollow' && <HollowPage />}
+      {page !== 'check' && (
+        <PageBoundary key={page}>
+          <Suspense fallback={<p className="hint" role="status">正在载入资料…</p>}>
+            {page === 'catalog' && <CatalogPage lastView={lastCatalog} />}
+            {page === 'rules' && <RulesPage />}
+            {page === 'heroes' && <HeroesPage />}
+            {page === 'bosses' && <BossesPage />}
+            {page === 'nightlord' && <NightlordPage selection={nightlordSelection} onChange={setNightlordSelection}/>}
+            {page === 'world' && <WorldPage />}
+            {page === 'hollow' && <HollowPage />}
+          </Suspense>
+        </PageBoundary>
+      )}
       </main>
       <footer className="workspace-footer">
       <Feedback />

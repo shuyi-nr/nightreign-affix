@@ -207,7 +207,7 @@ try {
       const keys = (await Promise.all((await caches.keys()).map(async name => (await caches.open(name)).keys()))).flat();
       return new Set(keys.map(key => key.url).filter(url => new URL(url).pathname.includes('/art/'))).size;
     })()`);
-    assert(cachedBanners === 8, 'all eight header illustrations are precached');
+    assert(cachedBanners === 9, 'all eight header illustrations and the mobile panorama are precached');
     await send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await send('Page.reload');
     await waitFor('document.querySelector(".verdict-status")?.textContent === "合法"', 'offline paired check');

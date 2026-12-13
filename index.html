@@ -36,8 +36,10 @@
       html:has(#boot-screen), body:has(#boot-screen) {
         overflow: hidden;
         scrollbar-gutter: auto;
+        scrollbar-width: none;
         overscroll-behavior: none;
       }
+      #root[inert] { height: 100vh; height: 100dvh; overflow: clip; contain: paint; }
       .boot-splash {
         position: fixed; inset: 0; z-index: 1000; overflow: hidden; box-sizing: border-box;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -45,19 +47,46 @@
         background: radial-gradient(ellipse at 50% 49%, #161b26, #0e1118 31%, #080a0f 70%);
       }
       .boot-sigil {
-        display: grid; place-items: center; flex: 0 0 auto; position: relative;
-        width: 46px; height: 46px; margin-bottom: 23px;
+        width: 64px; height: 64px; flex: none; margin-bottom: 20px;
+        filter: drop-shadow(0 0 12px #c8aa6e38);
       }
-      .boot-sigil::before, .boot-sigil::after {
-        content: ''; position: absolute; transform: rotate(45deg); border: 1px solid currentColor;
-      }
-      .boot-sigil::before { inset: 7px; opacity: .45; }
-      .boot-sigil::after { inset: 15px; background: #c8aa6e1c; box-shadow: 0 0 12px #c8aa6e28; }
       .boot-title {
-        margin: 0; color: #e2c992;
-        font: 600 clamp(25px, 7vw, 58px)/1.3 Cinzel, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', SimSun, serif;
-        letter-spacing: .13em;
+        position: relative; isolation: isolate; margin: 0;
+        font-family: 'STKaiti', 'KaiTi', '楷体', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+        font-size: clamp(32px, min(7.2vw, 13vh), 102px); font-style: italic; font-weight: 900; line-height: 1.4; letter-spacing: .025em;
+        color: #edcf94; white-space: nowrap; transform: skewX(-13deg);
       }
+      .boot-title::after {
+        content: ''; position: absolute; left: -4%; right: -8%; bottom: 11%; height: 2px;
+        background: linear-gradient(90deg, transparent, #7494bd80 12%, #fff2cc 64%, #b78939 86%, transparent);
+        box-shadow: 0 7px 0 #c9a25c13, 0 0 16px #dfc48a65;
+        clip-path: polygon(0 70%, 95% 0, 100% 30%, 10% 100%);
+      }
+      /* Give the italic glyphs room to extend beyond their text run. */
+      .boot-title-text, .boot-shine { padding: 12px .42em 24px; }
+      .boot-title-text { display: block; }
+      @supports (-webkit-background-clip: text) {
+        .boot-title-text {
+          background: linear-gradient(168deg, #fff9df 8%, #e6ce97 35%, #c69a50 48%, #fff2bf 54%, #d5af62 66%, #76532b 91%);
+          -webkit-background-clip: text; background-clip: text; color: transparent;
+        }
+      }
+      .boot-shine { display: none; }
+      @supports (-webkit-background-clip: text) {
+        .boot-shine {
+          display: block; position: absolute; inset: 0; z-index: 2;
+          pointer-events: none; color: transparent; text-shadow: none;
+          background-image: linear-gradient(108deg, transparent 42%, #eaf5ff77 46%, #fff 49%, #fff 51%, #eaf5ff77 54%, transparent 58%);
+          background-size: 250% 100%; background-repeat: no-repeat;
+          -webkit-background-clip: text; background-clip: text;
+          animation: boot-shine-pass .8s ease-in-out .05s both;
+        }
+      }
+      @keyframes boot-shine-pass {
+        from { background-position: 120% 50%; }
+        to { background-position: -20% 50%; }
+      }
+      @media (max-width: 480px) { .boot-title { letter-spacing: 0; } }
       .boot-text { margin: 13px 0 0; color: #9ba4b5; font: 12px/1.6 system-ui, sans-serif; letter-spacing: .16em; }
       .boot-progress { position: relative; width: min(62vw, 264px); height: 1px; flex: 0 0 auto; margin-top: 23px; }
       .boot-progress::before, .boot-progress::after { content: ''; position: absolute; inset: 0; }
@@ -68,7 +97,7 @@
         transform-origin: center;
         opacity: .55;
         transition: opacity .3s ease-out;
-        animation: boot-unfurl 1.7s cubic-bezier(.2, .75, .2, 1) both;
+        animation: boot-unfurl .85s cubic-bezier(.2, .75, .2, 1) both;
       }
       .boot-splash[data-ready='true'] .boot-progress::after { opacity: 1; }
       @keyframes boot-unfurl { from { transform: scaleX(.025); } to { transform: scaleX(1); } }
@@ -90,14 +119,21 @@
       }
       @media (prefers-reduced-motion: reduce) {
         .boot-splash .boot-progress::after { animation: none; transition: none; }
+        .boot-shine { display: none; animation: none; }
       }
     </style>
   </head>
   <body>
     <div id="root" inert></div>
       <div id="boot-screen" class="boot-splash" aria-label="黑夜从未结束，正在加载遗物检测站">
-        <div class="boot-sigil" aria-hidden="true"></div>
-        <h1 class="boot-title">黑夜从未结束</h1>
+        <svg class="boot-sigil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".75" stroke-linejoin="round" aria-hidden="true">
+          <path d="M13 1C7 3 6 13 15 15 8 17 3 9 13 1Z M7 5C2 11 9 17 14 17L12 23 10 17M18 6C23 13 17 17 14 17" />
+          <path d="M15 4 16 8 19 9 16 10 15 14 14 10 11 9 14 8Z" />
+        </svg>
+        <h1 class="boot-title">
+          <span class="boot-title-text">黑夜从未结束</span>
+          <span class="boot-shine" aria-hidden="true">黑夜从未结束</span>
+        </h1>
         <p class="boot-text">正在唤醒遗物档案</p>
         <div class="boot-progress" aria-hidden="true"></div>
         <button class="boot-skip" type="button">点击跳过</button>
@@ -117,7 +153,6 @@
         var ready = false;
         var retrying = false;
         var retryKey = 'nr-recover';
-        var scope = new URL('./', location.href).href;
         var recoveryAttempt = new URL(location.href).searchParams.has(retryKey);
         screen.dataset.started = String(performance.now());
 
@@ -143,16 +178,13 @@
             navigated = true;
             location.replace(url.href);
           }
-          var tasks = [];
-          // Only this site's offline files are reset; favorites stay untouched.
-          if ('serviceWorker' in navigator) tasks.push(navigator.serviceWorker.getRegistrations().then(function (workers) {
-            return Promise.all(workers.filter(function (worker) { return worker.scope === scope; }).map(function (worker) { return worker.unregister(); }));
-          }).catch(function () {}));
-          if ('caches' in window) tasks.push(caches.keys().then(function (keys) {
-            return Promise.all(keys.filter(function (key) { return key.indexOf('nightreign-affix-') === 0; }).map(function (key) { return caches.delete(key); }));
-          }).catch(function () {}));
-          Promise.all(tasks).then(reload, reload);
-          setTimeout(reload, 1500);
+          // Keep the previous verified offline release while retrying the network.
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistration().then(function (worker) {
+              if (worker) return worker.update();
+            }).catch(function () {});
+          }
+          reload();
         }
         function failed() {
           if (ready) return;
@@ -188,7 +220,6 @@
           screen.dataset.skip = 'true';
           skip.textContent = '正在进入…';
           document.dispatchEvent(new Event('nr-intro-skip'));
-          if (!ready) showIssue('主程序仍在加载。若长时间没有进入，请重新加载。');
         });
         var slowTimer = setTimeout(function () { showIssue('加载时间较长，可以重新加载以获取最新网站文件。'); }, 10000);
         var retryTimer = setTimeout(function () { if (!ready && !recoveryAttempt && navigator.onLine !== false) retry(); }, 20000);

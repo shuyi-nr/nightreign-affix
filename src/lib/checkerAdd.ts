@@ -12,22 +12,53 @@ export function suggestMode(e: CatalogEntry): CheckModeKey {
   return 'COMPATIBILITY_ONLY';
 }
 
-/**
- * Add `e` to the first empty slot of the current build, or replace slot 1 when
- * full. If the entry belongs to a different mode than the current build, the
- * other slots are cleared and the mode switches.
- */
-export function addEntry(state: HashState, e: CatalogEntry): HashState {
-  const mode = suggestMode(e);
-  const ids: Array<number | null> = [...(state.mode === mode ? state.ids : [null, null, null])];
-  const empty = ids.findIndex((id) => id == null);
-  if (empty !== -1) ids[empty] = e.effectId;
-  else ids[0] = e.effectId;
-  if (mode === state.mode && state.deepFull) {
-    const curses = [...(state.curses ?? [null, null, null])];
-    // Replacing a row invalidates its old pairing; let the user choose again.
-    curses[empty !== -1 ? empty : 0] = null;
-    return { ...state, page: 'check', mode, ids, curses };
+export type CatalogAction =
+  | { kind: 'add'; next: HashState }
+  | { kind: 'switch'; next: HashState }
+  | { kind: 'replace' | 'pair'; choices: HashState[] };
+
+function supports(mode: CheckModeKey, entry: CatalogEntry): boolean {
+  switch (mode) {
+    case 'CURRENT_NORMAL': return entry.normalCurrent;
+    case 'LEGACY_NORMAL': return entry.normalLegacy;
+    case 'DEEP_POSITIVE': return entry.deepPositive;
+    case 'COMPATIBILITY_ONLY': return true;
   }
-  return { page: 'check', mode, ids };
+}
+
+/** Destructive changes are offered as choices. Only "add" is safe to apply directly. */
+export function planAddition(state: HashState, entry: CatalogEntry): CatalogAction {
+  const full = state.mode === 'DEEP_POSITIVE' && state.deepFull;
+  if (full && entry.deepCurse) {
+    const curses = state.curses ?? [null, null, null];
+    return {
+      kind: 'pair',
+      choices: curses.map((_, slot) => ({
+        ...state, page: 'check',
+        curses: curses.map((id, i) => i === slot ? entry.effectId : id),
+      })),
+    };
+  }
+
+  if (!supports(state.mode, entry)) {
+    const occupied = full || state.ids.some(id => id != null) || state.curses?.some(id => id != null);
+    return {
+      kind: occupied ? 'switch' : 'add',
+      next: { page: 'check', mode: suggestMode(entry), ids: [entry.effectId, null, null] },
+    };
+  }
+
+  const put = (slot: number): HashState => {
+    const ids = state.ids.map((id, i) => i === slot ? entry.effectId : id);
+    const next: HashState = { ...state, page: 'check', ids };
+    // Replacing a positive clears only its old pairing. An already-entered
+    // negative on an otherwise empty row belongs to the new positive.
+    if (full && state.ids[slot] != null && state.ids[slot] !== entry.effectId) {
+      next.curses = state.curses?.map((id, i) => i === slot ? null : id);
+    }
+    return next;
+  };
+  const empty = state.ids.findIndex(id => id == null);
+  if (empty >= 0) return { kind: 'add', next: put(empty) };
+  return { kind: 'replace', choices: state.ids.map((_, slot) => put(slot)) };
 }

@@ -7,9 +7,15 @@ import { Highlight } from './Highlight';
 import { PoolFilter } from './PoolFilter';
 import { VirtualList } from './VirtualList';
 import { getAffix } from '../lib/catalog';
+import { useMediaQuery } from '../lib/useMediaQuery';
 
 const ITEM_HEIGHT = 44;
 const SLOT_NUMERALS = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+
+const PAIR_LABELS = {
+  pending: '配对负面', required: '请配对负面', unused: '无需负面',
+  paired: '已配对负面', invalid: '检查配对负面',
+};
 
 interface Props {
   num: number;
@@ -20,10 +26,12 @@ interface Props {
   onClear: () => void;
   invalid?: boolean;
   label?: string;
+  pairing?: keyof typeof PAIR_LABELS;
   emptyHint?: string;
 }
 
-export function AffixPicker({ num, candidates, selectedId, takenIds, onSelect, onClear, invalid, label = '槽位', emptyHint }: Props) {
+export function AffixPicker({ num, candidates, selectedId, takenIds, onSelect, onClear, invalid, label = '槽位', pairing, emptyHint }: Props) {
+  const slotLabel = pairing ? PAIR_LABELS[pairing] : label;
   const listId = useId();
   const dialogId = useId();
   const [recent, setRecent] = useState<number[]>(() => {
@@ -33,6 +41,7 @@ export function AffixPicker({ num, candidates, selectedId, takenIds, onSelect, o
     } catch { return []; }
   });
   const [open, setOpen] = useState(false);
+  const compact = useMediaQuery('(max-width: 1024px), (pointer: coarse)');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const [pools, setPools] = useState<Set<number>>(() => new Set());
@@ -152,7 +161,7 @@ export function AffixPicker({ num, candidates, selectedId, takenIds, onSelect, o
   };
 
   return (
-    <div className={`slot${invalid ? ' slot-invalid' : ''}`} data-inscribed={selectedId != null}>
+    <div className={`slot${invalid ? ' slot-invalid' : ''}`} data-inscribed={selectedId != null} data-pair={pairing}>
       <button
         ref={triggerRef}
         type="button"
@@ -161,14 +170,21 @@ export function AffixPicker({ num, candidates, selectedId, takenIds, onSelect, o
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? dialogId : undefined}
-        aria-label={`${label} ${num}：${selected?.name ?? (selectedId != null ? `未知词条 ${selectedId}` : '未选择')}${invalid ? '，需检查' : ''}`}
+        aria-label={`${slotLabel} ${num}：${selected?.name ?? (selectedId != null ? `未知词条 ${selectedId}` : '未选择')}${invalid ? '，需检查' : ''}`}
       >
-        <span className="slot-rune" aria-hidden="true">{SLOT_NUMERALS[num - 1]}</span>
+        <span className="slot-rune" aria-hidden="true">
+          <svg viewBox="0 0 50 50" fill="none" stroke="currentColor" strokeWidth=".8">
+            <path d="M25 1 48 25 25 49 2 25Z M25 6 43 25 25 44 7 25Z"/>
+            <path d="M25 1 28 7 25 10 22 7Z M25 49 28 43 25 40 22 43Z M2 25 7 23 10 25 7 27Z M48 25 43 23 40 25 43 27Z" fill="currentColor" />
+            <path d="M8 15 15 8M35 8 42 15M42 35 35 42M15 42 8 35" />
+          </svg>
+          {SLOT_NUMERALS[num - 1]}
+        </span>
         <span className="slot-content">
           {(label !== '槽位' || invalid) && (
             <span className="slot-label">
-              {label !== '槽位' && <span className="slot-label-text">{label}</span>}
-              {invalid && <span className="slot-error-label">需检查</span>}
+              {label !== '槽位' && <span className="slot-label-text">{slotLabel}</span>}
+              {invalid && !pairing && <span className="slot-error-label">需检查</span>}
             </span>
           )}
           {selected ? (
@@ -190,6 +206,8 @@ export function AffixPicker({ num, candidates, selectedId, takenIds, onSelect, o
             <span className="empty-hint">
               {selectedId != null
                 ? `未知词条 ${selectedId}，请重新选择`
+                : pairing === 'unused' ? '本行留空'
+                : pairing === 'required' ? '点击选择同行负面'
                 : label === '槽位' ? `点击刻印第 ${num} 枚词条` : '点击刻印词条'}
             </span>
           )}
@@ -288,6 +306,7 @@ export function AffixPicker({ num, candidates, selectedId, takenIds, onSelect, o
                 ariaLabel="词条列表"
                 items={filtered}
                 itemHeight={ITEM_HEIGHT}
+                wrapRows={compact}
                 activeIndex={activeIdx}
                 getKey={(c) => c.effectId}
                 renderItem={renderItem}

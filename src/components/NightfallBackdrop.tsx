@@ -1,7 +1,7 @@
 import type { Page } from '../lib/url';
 
 const bannerArt: Record<Page, string> = {
-  check: 'ruined-gate.jpg',
+  check: 'moon-tide.webp',
   catalog: 'relic-archive.jpg',
   heroes: 'warrior-vigil.jpg',
   bosses: 'iron-arena.jpg',
@@ -14,7 +14,10 @@ const bannerArt: Record<Page, string> = {
 export function NightfallBackdrop({ page }: { page: Page }) {
   return (
     <div className="nightfall" aria-hidden="true">
-      <img className="nightfall-art" src={`${import.meta.env.BASE_URL}art/${bannerArt[page]}`} alt="" decoding="async" />
+      <picture>
+        {page === 'check' && <source media="(max-width: 760px)" srcSet={`${import.meta.env.BASE_URL}art/moon-tide-small.webp`} />}
+        <img className="nightfall-art" src={`${import.meta.env.BASE_URL}art/${bannerArt[page]}`} alt="" decoding="async" />
+      </picture>
     </div>
   );
 }

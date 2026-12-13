@@ -6,6 +6,8 @@ export interface VirtualListProps<T> {
   items: T[];
   /** Fixed height of every row in px. */
   itemHeight: number;
+  /** Narrow screens need natural heights for multi-line names and effects. */
+  wrapRows?: boolean;
   /** Extra rows rendered above/below the viewport to absorb fast scrolling. */
   overscan?: number;
   className?: string;
@@ -19,7 +21,37 @@ export interface VirtualListProps<T> {
   ariaLabel?: string;
 }
 
-export function VirtualList<T>({
+// Render only a short first batch on phones. Grow the list as the user
+// approaches the end, without assuming heights or clipping enlarged text.
+function WrappedList<T>({ items, activeIndex = -1, className, id, role, ariaLabel, getKey, renderItem }: VirtualListProps<T>) {
+  const list = useRef<HTMLDivElement>(null);
+  const [limit, setLimit] = useState(30);
+  useLayoutEffect(() => {
+    setLimit(30);
+    if (list.current) list.current.scrollTop = 0;
+  }, [items]);
+  useLayoutEffect(() => {
+    if (activeIndex >= 0) list.current?.children[activeIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex]);
+  return (
+    <div ref={list} className={className} id={id} role={role} aria-label={ariaLabel}
+      onScroll={({ currentTarget: el }) => {
+        if (limit < items.length && el.scrollHeight - el.clientHeight - el.scrollTop < 300) {
+          setLimit(limit + 30);
+        }
+      }}>
+      {items.slice(0, Math.max(limit, activeIndex + 1)).map((item, i) => (
+        <div key={getKey(item, i)}>{renderItem(item, i)}</div>
+      ))}
+    </div>
+  );
+}
+
+export function VirtualList<T>(props: VirtualListProps<T>) {
+  return props.wrapRows ? <WrappedList {...props} /> : <FixedList {...props} />;
+}
+
+function FixedList<T>({
   items,
   itemHeight,
   overscan = 6,

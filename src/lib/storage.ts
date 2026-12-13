@@ -17,27 +17,28 @@ const KEY = 'nightreign-affix.favorites.v1';
 
 const VALID_MODES = new Set<string>(MODE_ORDER);
 
+// Mutations must fail if the existing list cannot be read. Treating a read
+// failure as an empty list here could overwrite the user's other favorites.
+function readFavorites(): SavedBuild[] {
+  const raw = localStorage.getItem(KEY);
+  if (!raw) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw new Error('Invalid favorites');
+  return parsed.filter(isValidBuild);
+}
+
 export function loadFavorites(): SavedBuild[] {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as SavedBuild[];
-    return Array.isArray(parsed) ? parsed.filter(isValidBuild) : [];
-  } catch {
-    return [];
-  }
+  try { return readFavorites(); } catch { return []; }
 }
 
 function persist(favs: SavedBuild[]): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(favs));
-  } catch {
-    // storage full / unavailable — ignore
-  }
+  const json = JSON.stringify(favs);
+  localStorage.setItem(KEY, json);
+  if (localStorage.getItem(KEY) !== json) throw new Error('Favorites were not saved');
 }
 
 export function saveFavorite(build: Omit<SavedBuild, 'id' | 'savedAt'>): SavedBuild {
-  const favs = loadFavorites();
+  const favs = readFavorites();
   const entry: SavedBuild = {
     ...build,
     id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
@@ -49,12 +50,12 @@ export function saveFavorite(build: Omit<SavedBuild, 'id' | 'savedAt'>): SavedBu
 }
 
 export function removeFavorite(id: string): void {
-  persist(loadFavorites().filter((f) => f.id !== id));
+  persist(readFavorites().filter((f) => f.id !== id));
 }
 
 export function renameFavorite(id: string, name: string): void {
   if (!name.trim()) return;
-  persist(loadFavorites().map((f) => f.id === id ? { ...f, name: name.trim().slice(0, 80) } : f));
+  persist(readFavorites().map((f) => f.id === id ? { ...f, name: name.trim().slice(0, 80) } : f));
 }
 
 // --- 导出 / 导入（备份 / 恢复） ---
@@ -103,14 +104,14 @@ export function mergeFavorites(existing: SavedBuild[], incoming: SavedBuild[]): 
 /** Import a favorites export file (merge into localStorage) and report the delta. */
 export function importFavoritesJson(text: string): { imported: number; skipped: number } {
   const incoming = parseFavorites(text);
-  const existing = loadFavorites();
+  const existing = readFavorites();
   const merged = mergeFavorites(existing, incoming);
-  persist(merged);
   const imported = merged.length - existing.length;
+  if (imported) persist(merged);
   return { imported, skipped: incoming.length - imported };
 }
 
 /** Serialize current favorites as a pretty-printed JSON backup. */
 export function exportFavoritesJson(): string {
-  return JSON.stringify(loadFavorites(), null, 2);
+  return JSON.stringify(readFavorites(), null, 2);
 }

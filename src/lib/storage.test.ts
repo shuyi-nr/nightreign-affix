@@ -5,6 +5,8 @@ import {
   loadFavorites,
   parseFavorites,
   saveFavorite,
+  renameFavorite,
+  removeFavorite,
 } from './storage';
 
 // In-memory localStorage stand-in for the node test environment.
@@ -52,5 +54,27 @@ describe('storage favorites export/import', () => {
       { id: 'badmode', name: 'y', mode: 'NOPE', ids: [1], savedAt: 0 },
     ]);
     expect(parseFavorites(mixed)).toHaveLength(1);
+  });
+});
+
+describe('storage errors', () => {
+  it('propagates write failures for all mutations without losing the original build', () => {
+    const saved = saveFavorite({ name: 'A', mode: 'CURRENT_NORMAL', ids: [1, 2, 3] });
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    expect(() => saveFavorite(saved)).toThrow();
+    expect(() => importFavoritesJson(JSON.stringify([{ ...saved, id: 'B' }]))).toThrow();
+    expect(() => renameFavorite(saved.id, 'B')).toThrow();
+    expect(() => removeFavorite(saved.id)).toThrow();
+    expect(loadFavorites()).toEqual([saved]);
+  });
+
+  it('detects ignored writes and refuses to overwrite an unreadable list', () => {
+    const write = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {});
+    const build = { name: 'A', mode: 'CURRENT_NORMAL' as const, ids: [1, 2, 3] };
+    expect(() => saveFavorite(build)).toThrow();
+    write.mockClear();
+    vi.spyOn(localStorage, 'getItem').mockReturnValue('not JSON');
+    expect(() => saveFavorite(build)).toThrow();
+    expect(write).not.toHaveBeenCalled();
   });
 });

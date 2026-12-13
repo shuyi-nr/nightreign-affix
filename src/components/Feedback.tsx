@@ -3,7 +3,7 @@ import { catalog } from '../lib/catalog';
 import { readHash, shareUrl } from '../lib/url';
 import { CHECK_MODES } from '../lib/engine';
 import { copyText } from '../lib/clipboard';
-import { gameDataVersion } from '../lib/compendium';
+import { gameVersion as gameDataVersion } from '../data/heroes.json';
 
 export function Feedback() {
   const [message, setMessage] = useState('');

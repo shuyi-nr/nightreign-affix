@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogEntry } from './types';
 import type { HashState } from './url';
-import { addEntry, suggestMode } from './checkerAdd';
+import { planAddition, suggestMode } from './checkerAdd';
 
 function entry(over: Partial<CatalogEntry> & { effectId: number }): CatalogEntry {
   return {
@@ -32,20 +32,48 @@ describe('suggestMode', () => {
   });
 });
 
-describe('addEntry', () => {
+describe('planAddition', () => {
   it('fills the first empty slot when the mode matches', () => {
     const s: HashState = { page: 'catalog', mode: 'CURRENT_NORMAL', ids: [5, null, null] };
-    expect(addEntry(s, entry({ effectId: 10 }))).toEqual({ page: 'check', mode: 'CURRENT_NORMAL', ids: [5, 10, null] });
+    expect(planAddition(s, entry({ effectId: 10 }))).toEqual({
+      kind: 'add', next: { page: 'check', mode: 'CURRENT_NORMAL', ids: [5, 10, null] },
+    });
   });
 
-  it('replaces the first slot when all three are full', () => {
-    const s: HashState = { page: 'catalog', mode: 'CURRENT_NORMAL', ids: [5, 6, 7] };
-    expect(addEntry(s, entry({ effectId: 10 })).ids).toEqual([10, 6, 7]);
+  const deep: HashState = {
+    page: 'catalog', mode: 'DEEP_POSITIVE', ids: [6001400, null, null],
+    deepFull: true, curses: [6820000, null, null], relicId: 2000012,
+  };
+
+  it('keeps shared entries in the active mode and preserves the deep pair', () => {
+    const common = entry({ effectId: 6630000, deepPositive: true, normalLegacy: true });
+    expect(planAddition(deep, common)).toEqual({
+      kind: 'add', next: { ...deep, page: 'check', ids: [6001400, 6630000, null] },
+    });
+    for (const mode of ['LEGACY_NORMAL', 'COMPATIBILITY_ONLY'] as const) {
+      expect(planAddition({ page: 'catalog', mode, ids: [1, null, null] }, common))
+        .toMatchObject({ kind: 'add', next: { mode, ids: [1, 6630000, null] } });
+    }
   });
 
-  it('clears the other slots when the entry needs a different mode', () => {
-    const s: HashState = { page: 'catalog', mode: 'CURRENT_NORMAL', ids: [5, 6, 7] };
-    const out = addEntry(s, entry({ effectId: 10, normalCurrent: false, deepPositive: true }));
-    expect(out).toEqual({ page: 'check', mode: 'DEEP_POSITIVE', ids: [10, null, null] });
+  it('offers each replacement explicitly and clears only the replaced pair', () => {
+    const state = { ...deep, ids: [5, 6, 7], curses: [1, 2, 3] };
+    const action = planAddition(state, entry({ effectId: 10, deepPositive: true }));
+    expect(action.kind).toBe('replace');
+    if (action.kind !== 'replace') throw Error();
+    expect(action.choices).toHaveLength(3);
+    expect(action.choices[1]).toMatchObject({ ids: [5, 10, 7], curses: [1, null, 3] });
+    expect(state.curses).toEqual([1, 2, 3]);
+  });
+
+  it('asks before switching modes and clearing a build', () => {
+    const action = planAddition(deep, entry({ effectId: 10 }));
+    expect(action).toEqual({ kind: 'switch', next: { page: 'check', mode: 'CURRENT_NORMAL', ids: [10, null, null] } });
+  });
+
+  it('offers pairing with any row for a deep negative', () => {
+    const action = planAddition(deep, entry({ effectId: 99, normalCurrent: false, deepCurse: true }));
+    if (action.kind !== 'pair') throw Error();
+    expect(action.choices[2]).toEqual({ ...deep, page: 'check', curses: [6820000, null, 99] });
   });
 });

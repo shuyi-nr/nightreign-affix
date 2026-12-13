@@ -89,10 +89,41 @@ export function buildHash(state: HashState): string {
   return `#/${state.page}${q ? `?${q}` : ''}`;
 }
 
+type PairDraft = Pick<HashState, 'deepFull' | 'curses' | 'relicId'>;
+
+// Hidden pairing data belongs to a history entry, never a precheck share URL.
+export function readCheckerState(): HashState {
+  const visible = readHash();
+  const draft: PairDraft | undefined = window.history.state?.pairDraft;
+  return !visible.deepFull && draft ? { ...visible, ...draft } : visible;
+}
+
+export function recordCheckerEdit(state: HashState): void {
+  const current = readHash();
+  if (current.page !== 'check') return;
+  const full = state.mode === 'DEEP_POSITIVE' && state.deepFull;
+  const hash = buildHash({ ...state, deepFull: full });
+  const { deepFull, curses, relicId } = state;
+  const pairDraft: PairDraft | undefined = full ? undefined : { deepFull, curses, relicId };
+  // pushState avoids reading our own shortened URL back via hashchange.
+  // Normalising an incoming link must not create another Back entry.
+  if (buildHash(current) === hash) {
+    window.history.replaceState({ pairDraft }, '', hash);
+  } else {
+    window.history.pushState({ pairDraft }, '', hash);
+  }
+}
+
 export function writeHash(state: HashState): void {
   const hash = buildHash(state);
   if (window.location.hash === hash) return;
+  const old = readHash();
+  const draft: PairDraft | undefined = window.history.state?.pairDraft;
   window.location.hash = hash;
+  if (draft && !state.deepFull && old.mode === state.mode) {
+    const curses = draft.curses?.map((id, i) => old.ids[i] === state.ids[i] ? id : null);
+    window.history.replaceState({ pairDraft: { ...draft, curses } }, '');
+  }
 }
 
 export function shareUrl(state: HashState): string {
